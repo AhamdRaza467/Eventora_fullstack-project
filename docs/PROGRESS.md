@@ -1,6 +1,6 @@
 # Eventora — Implementation Progress
 
-## Current Phase: Phase 2 — Checkpoint 1 & Hardening Complete (Ready for Checkpoint 2)
+## Current Phase: Phase 2 — Checkpoint 3 Stage 3A Complete (Design Review Required Before Stage 3B)
 
 ### Phase 1 Implemented Artifacts
 - Root Git repo initialized (`main`), `.gitignore`, `README.md`, `AGENTS.md`, `docs/PROGRESS.md`
@@ -23,6 +23,20 @@
   - `M-5`: Fixed `AllExceptionsFilter` (`NOT_FOUND` mapping for 404s, `UPPER_SNAKE_CASE` error guard, sanitized `request.path` logging, `42501` privilege error mapping + expanded unit tests).
   - `M-1`, `H-1`, `H-2`: Configured serial E2E execution (`fileParallelism: false`, `15s` timeout) in `backend/vitest.config.e2e.ts`, updated `test/app.e2e-spec.ts` to boot real `AppModule` against `eventora_test` as `eventora_app`, and added `test/database-m01-m02.e2e-spec.ts` verifying real PostgreSQL `QueryFailedError` mapping, M01/M02 constraints, triggers, `ON DELETE CASCADE`, `eventora_app` least-privilege permissions, sequence inserts, and `55P03` `lock_timeout` → `503 SERVICE_BUSY`.
 
+- **Checkpoint 2 (`MailModule` & `UsersModule` + Strict Migration/Mail Env Validation):**
+  - Updated `backend/src/config/env.validation.ts` (+ unit tests) to require valid `DATABASE_MIGRATION_URL` and mail config (`SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, paired `SMTP_USER`/`SMTP_PASS`, required in production) across `development`, `test`, and `production`.
+  - Implemented `MailModule` (`backend/src/mail/`): injectable/mockable `MAIL_TRANSPORT` using Nodemailer SMTP with bounded timeouts (`connectionTimeout: 5000`, `greetingTimeout: 5000`, `socketTimeout: 10000`) and `MailService` (`sendVerificationOtp`, `sendPasswordResetOtp`) returning `{ delivered: boolean }` with safe non-PII/non-secret failure logging.
+  - Updated `env.validation.ts` (`MAIL_FROM` sender-address validation supporting `user@domain.tld` and `Display Name <user@domain.tld>`).
+  - Implemented `UsersModule` (`backend/src/users/`): `UserStatus`, `UserEntity` matching M02 `users` schema (`synchronize: false`), `UserSummaryDto` (`04-api` §3.1), and `UsersService` (`findById`, `findByEmail`, `createPendingUser`, `activatePendingUser`, `updatePasswordHash`, `getMe`, `toUserSummaryDto`) supporting `EntityManager` transactions.
+  - Deferred `UsersController` (`GET /api/v1/users/me`) to Checkpoint 3 so it integrates with global `JwtAuthGuard` (`APP_GUARD`) and `@CurrentUser()` without fake auth or circular `users ↔ auth` imports.
+  - Added `mail.module.spec.ts`, `mail.service.spec.ts`, `users.service.spec.ts`, and PostgreSQL-backed `test/users.e2e-spec.ts` (including concurrent `activatePendingUser` race test) on `eventora_test`.
+
+- **Checkpoint 3 — Stage 3A (Shared Auth Primitives & Entities):**
+  - Added `@Public()`, `@CurrentUser()`, and `ActiveUser` in `backend/src/common/`.
+  - Added `AppThrottlerGuard` (`user:<id>` when authenticated, `ip:<normalizedIp>` otherwise) + unit tests (`@nestjs/throttler@6.8.0`).
+  - Added `@IsUtf8ByteLength(min, max)` validator + unit tests (8–72 UTF-8 bytes for bcrypt).
+  - Added `OtpPurpose`, `EmailOtpEntity` (`email_otps`), and `RefreshSessionEntity` (`refresh_sessions`) matching M02 schema without altering migrations.
+
 ### Baseline Docs Inspected
 - `docs/01-requirements (1).md` (v1.1)
 - `docs/02-architecture-v1.7.md` (v1.7)
@@ -34,7 +48,7 @@
 
 ### Build Plan (per `04-api.md` §25 & `02-architecture.md` §19)
 1. **Phase 1 (Done):** Project Foundation & Environment Setup
-2. **Phase 2 (In Progress — Checkpoint 1 + Hardening Done; Checkpoint 2 Next):** Database Migrations M01–M02 + `mail`, `users`, `auth`
+2. **Phase 2 (In Progress — Checkpoint 3 Stage 3A Done; Design Review Pending Before Stage 3B):** Database Migrations M01–M02 + `mail`, `users`, `auth`
 3. **Phase 3:** Database Migrations M03–M04 + `organizations`, `notifications`
 4. **Phase 4:** Database Migration M05 + `events` & `ticket_types` *(must include `GRANT DELETE ON events, ticket_types TO eventora_app` per M11)*
 5. **Phase 5:** Database Migration M06 + `orders` (checkout)

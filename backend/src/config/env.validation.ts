@@ -66,6 +66,38 @@ function validateFrontendOrigins(rawOrigins: string): void {
   }
 }
 
+const EMAIL_ADDRESS_REGEX =
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+
+function isValidEmailAddress(address: string): boolean {
+  if (!EMAIL_ADDRESS_REGEX.test(address)) {
+    return false;
+  }
+  const [local, domain] = address.split('@');
+  if (!local || !domain || local.length > 64 || domain.length > 253) {
+    return false;
+  }
+  if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) {
+    return false;
+  }
+  const labels = domain.split('.');
+  const tld = labels[labels.length - 1] ?? '';
+  return /^[A-Za-z]{2,}$/.test(tld);
+}
+
+function isValidMailFrom(value: string): boolean {
+  if (/[\r\n]/.test(value)) {
+    return false;
+  }
+  const displayMatch = /^(.+?)\s*<([^<>]+)>$/.exec(value);
+  if (displayMatch) {
+    const displayName = displayMatch[1]?.trim() ?? '';
+    const address = displayMatch[2]?.trim() ?? '';
+    return displayName.length > 0 && isValidEmailAddress(address);
+  }
+  return isValidEmailAddress(value);
+}
+
 function validateMailConfig(
   config: Record<string, unknown>,
   nodeEnv: string,
@@ -79,8 +111,10 @@ function validateMailConfig(
   }
 
   const mailFrom = assertNonEmptyString(config, 'MAIL_FROM');
-  if (!mailFrom.includes('@')) {
-    throw new Error('Invalid MAIL_FROM: must contain a valid email address');
+  if (!isValidMailFrom(mailFrom)) {
+    throw new Error(
+      'Invalid MAIL_FROM: must be a valid email address or "Display Name <email>"',
+    );
   }
 
   const smtpUser = readString(config.SMTP_USER).trim();

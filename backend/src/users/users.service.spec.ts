@@ -57,13 +57,14 @@ describe('UsersService', () => {
 
   it('normalizes email when querying findByEmail and uses provided EntityManager', async () => {
     const managerRepo = { findOne: vi.fn().mockResolvedValue(null) };
+    const getRepoSpy = vi.fn().mockReturnValue(managerRepo);
     const mockManager = {
-      getRepository: vi.fn().mockReturnValue(managerRepo),
+      getRepository: getRepoSpy,
     } as unknown as EntityManager;
 
     await service.findByEmail('  AHMAD@Example.COM  ', mockManager);
 
-    expect(mockManager.getRepository).toHaveBeenCalledTimes(1);
+    expect(getRepoSpy).toHaveBeenCalledTimes(1);
     expect(managerRepo.findOne).toHaveBeenCalledWith({
       where: { email: 'ahmad@example.com' },
     });

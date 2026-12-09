@@ -103,16 +103,47 @@ describe('validateEnvironment', () => {
     ).toThrow(/CHANGE_ME/);
   });
 
-  it('validates SMTP_HOST, SMTP_PORT, MAIL_FROM, and paired/production SMTP credentials', () => {
+  it('validates SMTP_HOST, SMTP_PORT, MAIL_FROM formats, and paired/production SMTP credentials', () => {
     expect(() =>
       validateEnvironment(createValidEnv({ SMTP_HOST: '' })),
     ).toThrow(/SMTP_HOST/);
     expect(() =>
       validateEnvironment(createValidEnv({ SMTP_PORT: '99999' })),
     ).toThrow(/SMTP_PORT/);
-    expect(() =>
-      validateEnvironment(createValidEnv({ MAIL_FROM: 'invalid-from' })),
-    ).toThrow(/MAIL_FROM/);
+
+    // Valid plain and display-name MAIL_FROM formats
+    expect(
+      validateEnvironment(createValidEnv({ MAIL_FROM: 'noreply@eventora.com' })),
+    ).toBeDefined();
+    expect(
+      validateEnvironment(
+        createValidEnv({ MAIL_FROM: 'Eventora <noreply@eventora.com>' }),
+      ),
+    ).toBeDefined();
+    expect(
+      validateEnvironment(
+        createValidEnv({ MAIL_FROM: '"Eventora Support" <support@eventora.local>' }),
+      ),
+    ).toBeDefined();
+
+    // Malformed MAIL_FROM formats
+    for (const badFrom of [
+      '@',
+      'invalid-from',
+      'user@',
+      '@domain.com',
+      'user@localhost',
+      'user@domain..com',
+      '.user@domain.com',
+      'Eventora <bad@>',
+      '<noreply@eventora.com>',
+      'Eventora noreply@eventora.com',
+    ]) {
+      expect(() =>
+        validateEnvironment(createValidEnv({ MAIL_FROM: badFrom })),
+      ).toThrow(/MAIL_FROM/);
+    }
+
     expect(() =>
       validateEnvironment(createValidEnv({ SMTP_USER: 'only-user', SMTP_PASS: '' })),
     ).toThrow(/SMTP_USER and SMTP_PASS/);
