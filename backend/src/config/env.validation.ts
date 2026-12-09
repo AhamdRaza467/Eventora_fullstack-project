@@ -1,0 +1,151 @@
+const SECRET_KEYS = [
+  'JWT_ACCESS_SECRET',
+  'JWT_REFRESH_SECRET',
+  'OTP_SECRET',
+  'QR_SECRET',
+] as const;
+
+const MIN_SECRET_LENGTH = 32;
+
+function readString(value: unknown, fallback = ''): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  return fallback;
+}
+
+function assertNonEmptyString(config: Record<string, unknown>, key: string): string {
+  const val = config[key];
+  if (typeof val !== 'string' || val.trim().length === 0) {
+    throw new Error(`Missing required environment variable: ${key}`);
+  }
+  return val.trim();
+}
+
+function validateDatabaseUrl(rawUrl: string, keyName: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error(`Invalid ${keyName}: must be a valid PostgreSQL URL`);
+  }
+  if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') {
+    throw new Error(`Invalid ${keyName}: protocol must be postgresql or postgres`);
+  }
+  if (!parsed.hostname || !parsed.pathname || parsed.pathname === '/') {
+    throw new Error(`Invalid ${keyName}: host and database name are required`);
+  }
+  if (parsed.password === 'CHANGE_ME') {
+    throw new Error(`Invalid ${keyName}: placeholder password CHANGE_ME is not allowed`);
+  }
+}
+
+function validateFrontendOrigins(rawOrigins: string): void {
+  const origins = rawOrigins
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  if (origins.length === 0) {
+    throw new Error('FRONTEND_URL must contain at least one origin URL');
+  }
+
+  for (const origin of origins) {
+    let parsed: URL;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error(`Invalid FRONTEND_URL origin: ${origin}`);
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error(`Invalid FRONTEND_URL protocol for origin: ${origin}`);
+    }
+  }
+}
+
+function validateMailConfig(
+  config: Record<string, unknown>,
+  nodeEnv: string,
+): void {
+  assertNonEmptyString(config, 'SMTP_HOST');
+
+  const smtpPortRaw = assertNonEmptyString(config, 'SMTP_PORT');
+  const smtpPort = Number(smtpPortRaw);
+  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+    throw new Error(`Invalid SMTP_PORT: ${smtpPortRaw}`);
+  }
+
+  const mailFrom = assertNonEmptyString(config, 'MAIL_FROM');
+  if (!mailFrom.includes('@')) {
+    throw new Error('Invalid MAIL_FROM: must contain a valid email address');
+  }
+
+  const smtpUser = readString(config.SMTP_USER).trim();
+  const smtpPass = readString(config.SMTP_PASS).trim();
+
+  if (Boolean(smtpUser) !== Boolean(smtpPass)) {
+    throw new Error('SMTP_USER and SMTP_PASS must both be set or both be empty');
+  }
+
+  if (nodeEnv === 'production' && (!smtpUser || !smtpPass)) {
+    throw new Error('SMTP_USER and SMTP_PASS are required in production');
+  }
+}
+
+export function validateEnvironment(
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  const nodeEnv = readString(config.NODE_ENV, 'development');
+  if (!['development', 'test', 'production'].includes(nodeEnv)) {
+    throw new Error(`Invalid NODE_ENV: ${nodeEnv}`);
+  }
+
+  const portRaw = config.PORT;
+  if (portRaw !== undefined && portRaw !== '') {
+    const port = Number(portRaw);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error(`Invalid PORT: ${readString(portRaw, 'unknown')}`);
+    }
+  }
+
+  const trustProxyRaw = config.TRUST_PROXY;
+  if (trustProxyRaw !== undefined && trustProxyRaw !== '') {
+    const normalized = readString(trustProxyRaw).toLowerCase();
+    if (!['true', 'false', '1', '0'].includes(normalized)) {
+      throw new Error(`Invalid TRUST_PROXY: ${normalized}`);
+    }
+  }
+
+  const paymentProvider = readString(config.PAYMENT_PROVIDER, 'mock');
+  if (!['mock', 'jazzcash'].includes(paymentProvider)) {
+    throw new Error(`Invalid PAYMENT_PROVIDER: ${paymentProvider}`);
+  }
+
+  const databaseUrl = assertNonEmptyString(config, 'DATABASE_URL');
+  validateDatabaseUrl(databaseUrl, 'DATABASE_URL');
+
+  const migrationUrl = assertNonEmptyString(config, 'DATABASE_MIGRATION_URL');
+  validateDatabaseUrl(migrationUrl, 'DATABASE_MIGRATION_URL');
+
+  const frontendUrl = assertNonEmptyString(config, 'FRONTEND_URL');
+  validateFrontendOrigins(frontendUrl);
+
+  for (const key of SECRET_KEYS) {
+    const secret = assertNonEmptyString(config, key);
+    if (secret.startsWith('CHANGE_ME')) {
+      throw new Error(`Invalid ${key}: placeholder secret is not allowed`);
+    }
+    if (secret.length < MIN_SECRET_LENGTH) {
+      throw new Error(
+        `Invalid ${key}: must be at least ${MIN_SECRET_LENGTH} characters`,
+      );
+    }
+  }
+
+  validateMailConfig(config, nodeEnv);
+
+  return config;
+}

@@ -1,0 +1,70 @@
+export interface AppConfiguration {
+  nodeEnv: 'development' | 'test' | 'production';
+  port: number;
+  trustProxy: boolean;
+  frontendUrl: string;
+  database: {
+    url: string;
+    migrationUrl: string;
+  };
+  auth: {
+    jwtAccessSecret: string;
+    jwtRefreshSecret: string;
+    otpSecret: string;
+    qrSecret: string;
+  };
+  payment: {
+    provider: 'mock' | 'jazzcash';
+    jazzcashMerchantId: string;
+    jazzcashPassword: string;
+    jazzcashIntegritySalt: string;
+    jazzcashReturnUrl: string;
+    ingressThrottleLimit: number;
+  };
+  mail: {
+    host: string;
+    port: number;
+    user: string;
+    pass: string;
+    from: string;
+  };
+}
+
+export default (): AppConfiguration => ({
+  nodeEnv:
+    (process.env.NODE_ENV as AppConfiguration['nodeEnv'] | undefined) ??
+    'development',
+  port: Number.parseInt(process.env.PORT ?? '3000', 10),
+  trustProxy: process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === '1',
+  frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:5173',
+  database: {
+    url: process.env.DATABASE_URL ?? '',
+    migrationUrl:
+      process.env.DATABASE_MIGRATION_URL ?? process.env.DATABASE_URL ?? '',
+  },
+  auth: {
+    jwtAccessSecret: process.env.JWT_ACCESS_SECRET ?? '',
+    jwtRefreshSecret: process.env.JWT_REFRESH_SECRET ?? '',
+    otpSecret: process.env.OTP_SECRET ?? '',
+    qrSecret: process.env.QR_SECRET ?? '',
+  },
+  payment: {
+    provider:
+      process.env.PAYMENT_PROVIDER === 'jazzcash' ? 'jazzcash' : 'mock',
+    jazzcashMerchantId: process.env.JAZZCASH_MERCHANT_ID ?? '',
+    jazzcashPassword: process.env.JAZZCASH_PASSWORD ?? '',
+    jazzcashIntegritySalt: process.env.JAZZCASH_INTEGRITY_SALT ?? '',
+    jazzcashReturnUrl: process.env.JAZZCASH_RETURN_URL ?? '',
+    ingressThrottleLimit: Number.parseInt(
+      process.env.PROVIDER_INGRESS_THROTTLE_LIMIT ?? '60',
+      10,
+    ),
+  },
+  mail: {
+    host: process.env.SMTP_HOST ?? 'localhost',
+    port: Number.parseInt(process.env.SMTP_PORT ?? '1025', 10),
+    user: process.env.SMTP_USER ?? '',
+    pass: process.env.SMTP_PASS ?? '',
+    from: process.env.MAIL_FROM ?? 'noreply@eventora.local',
+  },
+});
