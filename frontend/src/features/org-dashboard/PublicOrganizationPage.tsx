@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
 import { AuthBanner } from '../auth/components/AuthBanner';
+import { PublicEventCard } from '../events/PublicEventCard';
 import { fetchPublicOrganization } from './organizations.api';
 import styles from './Organizations.module.css';
 
@@ -74,13 +75,11 @@ export function PublicOrganizationPage() {
         ) : (
           <div className={styles.orgGrid}>
             {events.map((ev) => (
-              <article key={ev.id} className={styles.orgCard}>
-                <div className={styles.orgCardTop}>
-                  <span className={styles.badgeRole}>{ev.category}</span>
-                  <h3 className={styles.orgName}>{ev.title}</h3>
-                  <p className={styles.descText}>{ev.venue}</p>
-                </div>
-              </article>
+              <PublicEventCard
+                key={ev.id}
+                event={ev}
+                showOrganizationLink={false}
+              />
             ))}
           </div>
         )}

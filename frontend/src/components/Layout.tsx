@@ -29,10 +29,16 @@ export function Layout({ children }: LayoutProps) {
               <Link to="/" className={styles.navLink}>
                 Home
               </Link>
+              <Link to="/events" className={styles.navLink}>
+                Events
+              </Link>
               {status === 'authenticated' ? (
                 <>
                   <Link to="/account" className={styles.navLink}>
                     Account
+                  </Link>
+                  <Link to="/orders" className={styles.navLink}>
+                    My Orders
                   </Link>
                   <Link to="/organizations" className={styles.navLink}>
                     Organizations

@@ -12,7 +12,15 @@ import { LoginPage } from '../features/auth/pages/LoginPage';
 import { RegisterPage } from '../features/auth/pages/RegisterPage';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage';
 import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage';
+import { CheckoutPage } from '../features/checkout/CheckoutPage';
+import { CreateEventPage } from '../features/events/CreateEventPage';
+import { EventsDiscoveryPage } from '../features/events/EventsDiscoveryPage';
+import { OrgEventManagePage } from '../features/events/OrgEventManagePage';
+import { OrgEventsPage } from '../features/events/OrgEventsPage';
+import { PublicEventDetailPage } from '../features/events/PublicEventDetailPage';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
+import { MyOrdersPage } from '../features/orders/MyOrdersPage';
+import { OrderDetailPage } from '../features/orders/OrderDetailPage';
 import { CreateOrganizationPage } from '../features/org-dashboard/CreateOrganizationPage';
 import { OrganizationDashboardPage } from '../features/org-dashboard/OrganizationDashboardPage';
 import { OrganizationsPage } from '../features/org-dashboard/OrganizationsPage';
@@ -36,6 +44,24 @@ export function AppRouter() {
           element={
             <Layout>
               <HomePage />
+            </Layout>
+          }
+        />
+
+        <Route
+          path="/events"
+          element={
+            <Layout>
+              <EventsDiscoveryPage />
+            </Layout>
+          }
+        />
+
+        <Route
+          path="/events/:eventId"
+          element={
+            <Layout>
+              <PublicEventDetailPage />
             </Layout>
           }
         />
@@ -79,6 +105,54 @@ export function AppRouter() {
             element={
               <Layout>
                 <OrganizationDashboardPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/:organizationId/events"
+            element={
+              <Layout>
+                <OrgEventsPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/:organizationId/events/new"
+            element={
+              <Layout>
+                <CreateEventPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/:organizationId/events/:eventId"
+            element={
+              <Layout>
+                <OrgEventManagePage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/events/:eventId/checkout"
+            element={
+              <Layout>
+                <CheckoutPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/orders"
+            element={
+              <Layout>
+                <MyOrdersPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/orders/:orderId"
+            element={
+              <Layout>
+                <OrderDetailPage />
               </Layout>
             }
           />

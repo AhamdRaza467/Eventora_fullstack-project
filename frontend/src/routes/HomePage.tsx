@@ -34,13 +34,16 @@ export function HomePage() {
         </div>
 
         <div className={styles.actions}>
+          <Link to="/events" className={styles.primaryBtn}>
+            Explore Events →
+          </Link>
           {status === 'authenticated' && user ? (
             <>
               <Link to="/account" className={styles.secondaryBtn}>
                 Open Account ({user.name})
               </Link>
-              <Link to="/organizations" className={styles.primaryBtn}>
-                My Organizations →
+              <Link to="/organizations" className={styles.secondaryBtn}>
+                My Organizations
               </Link>
             </>
           ) : (
@@ -48,7 +51,7 @@ export function HomePage() {
               <Link to="/login" className={styles.secondaryBtn}>
                 Sign in
               </Link>
-              <Link to="/register" className={styles.primaryBtn}>
+              <Link to="/register" className={styles.secondaryBtn}>
                 Create account
               </Link>
             </>
@@ -76,6 +79,9 @@ export function HomePage() {
           <div className={styles.actions}>
             {status === 'authenticated' ? (
               <>
+                <Link to="/orders" className={styles.secondaryBtn}>
+                  My Orders
+                </Link>
                 <Link to="/organizations/new" className={styles.secondaryBtn}>
                   Create Organization
                 </Link>

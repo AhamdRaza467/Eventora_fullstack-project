@@ -1,3 +1,5 @@
+import type { PublicEventListItem } from '../events/events.types';
+
 export type OrganizationStatus = 'ACTIVE' | 'SUSPENDED';
 export type OrganizationRole = 'ORG_ADMIN';
 
@@ -16,17 +18,6 @@ export interface PublicOrganizationView {
   name: string;
   slug: string;
   description: string | null;
-}
-
-export interface PublicEventListItem {
-  id: string;
-  title: string;
-  category: string;
-  startTime: string;
-  endTime: string;
-  venue: string;
-  coverImageUrl: string | null;
-  fromPricePaisa: number;
 }
 
 export interface PublicOrganizationPageData {

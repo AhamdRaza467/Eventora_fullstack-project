@@ -6,6 +6,7 @@ export interface ParsedApiError {
   code?: string;
   message: string;
   fieldErrors: Record<string, string[]>;
+  details?: Record<string, unknown>;
   retryAfterSeconds?: number;
 }
 
@@ -27,6 +28,42 @@ const DEFAULT_ERROR_MESSAGES: Record<string, string> = {
   ORGANIZATION_NOT_FOUND:
     'Organization not found or outside your permissions.',
   USER_NOT_FOUND: 'No active registered user was found with that email address.',
+  ORGANIZATION_SUSPENDED:
+    'This organization is currently suspended. Publishing, editing, and ticket changes are blocked.',
+  EVENT_NOT_FOUND: 'Event not found or unavailable.',
+  EVENT_NOT_AVAILABLE: 'This event is not currently available.',
+  FIELD_NOT_EDITABLE:
+    'Some fields cannot be changed while the event is published.',
+  PUBLISH_PRECONDITION_FAILED:
+    'This event is not ready to publish yet. Resolve all listed checks below.',
+  EVENT_HAS_TICKET_TYPES:
+    'Delete all ticket types before deleting this draft event.',
+  CAPACITY_EXCEEDED:
+    'Total ticket type quantities exceed the event capacity.',
+  TICKET_TYPE_NOT_FOUND: 'Ticket type not found.',
+  DUPLICATE_TICKET_TYPE:
+    'A ticket type with this name already exists for this event.',
+  QUANTITY_BELOW_SOLD:
+    'Ticket type quantity cannot be lower than tickets already sold.',
+  TICKET_TYPE_IN_USE:
+    'This ticket type already has sales or orders and cannot be deleted.',
+  LAST_TICKET_TYPE:
+    'A published event must keep at least one ticket type.',
+  SALES_NOT_OPEN: 'Ticket sales are not open for this tier right now.',
+  OUT_OF_STOCK: 'Not enough tickets remain for the quantity you requested.',
+  ORDER_NOT_FOUND: 'Order not found.',
+  PAYMENT_STILL_PENDING:
+    'You have an unresolved payment for this event. Resolve or view that order before creating a new one.',
+  ORDER_EXPIRED: 'This order has expired. Start a new checkout to try again.',
+  ORDER_NOT_PAYABLE: 'This order can no longer start a payment.',
+  PAYMENT_ALREADY_STARTED:
+    'A payment has already been started for this order.',
+  ORDER_NOT_REVIEW_REQUIRED: 'This action requires the order to be in REVIEW_REQUIRED status.',
+  PAYMENT_NOT_SUCCESSFUL:
+    'This action requires a verified SUCCESSFUL payment.',
+  PAYMENT_PROVIDER_UNAVAILABLE:
+    'The payment provider could not be reached. No final state was inferred; please check again shortly.',
+  TICKET_NOT_FOUND: 'Ticket not found.',
   NOTIFICATION_NOT_FOUND: 'Notification not found.',
   INVALID_TRANSITION: 'This action is not allowed in the current state.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment before trying again.',
@@ -92,6 +129,7 @@ export function parseApiError(error: unknown): ParsedApiError {
     code,
     message,
     fieldErrors,
+    details: data?.details,
     retryAfterSeconds,
   };
 }

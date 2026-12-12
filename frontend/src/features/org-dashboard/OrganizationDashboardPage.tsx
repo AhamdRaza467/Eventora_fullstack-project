@@ -181,6 +181,20 @@ export function OrganizationDashboardPage() {
             </label>
           ) : null}
 
+          <Link
+            to={`/organizations/${org.id}/events`}
+            className={styles.primaryBtn}
+          >
+            Manage Events
+          </Link>
+          {org.status === 'ACTIVE' ? (
+            <Link
+              to={`/organizations/${org.id}/events/new`}
+              className={styles.secondaryBtn}
+            >
+              + Create Event
+            </Link>
+          ) : null}
           <Link to={`/o/${org.slug}`} className={styles.secondaryBtn}>
             View Public Page
           </Link>
