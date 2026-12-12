@@ -1,41 +1,110 @@
-import { useQuery } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { getHealthStatus } from '../api/health.api';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from '../components/Layout';
-
-function FoundationHomePage() {
-  const healthQuery = useQuery({
-    queryKey: ['health'],
-    queryFn: getHealthStatus,
-    retry: false,
-  });
-
-  return (
-    <section>
-      <h1>Eventora Platform Foundation</h1>
-      <p>
-        Frontend (React + Vite + TypeScript) and API client proxy are configured.
-      </p>
-      <p>
-        Backend health:{' '}
-        {healthQuery.isLoading
-          ? 'Checking...'
-          : healthQuery.isError
-            ? 'Offline (start backend on port 3000 to verify /api/v1/health)'
-            : healthQuery.data?.status ?? 'unknown'}
-      </p>
-    </section>
-  );
-}
+import { AdminOrganizationsPage } from '../features/admin/AdminOrganizationsPage';
+import {
+  GuestOnlyRoute,
+  ProtectedRoute,
+  SuperAdminRoute,
+} from '../features/auth/components/RouteGuards';
+import { AccountPage } from '../features/auth/pages/AccountPage';
+import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage';
+import { LoginPage } from '../features/auth/pages/LoginPage';
+import { RegisterPage } from '../features/auth/pages/RegisterPage';
+import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage';
+import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage';
+import { NotificationsPage } from '../features/notifications/NotificationsPage';
+import { CreateOrganizationPage } from '../features/org-dashboard/CreateOrganizationPage';
+import { OrganizationDashboardPage } from '../features/org-dashboard/OrganizationDashboardPage';
+import { OrganizationsPage } from '../features/org-dashboard/OrganizationsPage';
+import { PublicOrganizationPage } from '../features/org-dashboard/PublicOrganizationPage';
+import { HomePage } from './HomePage';
 
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <Layout>
-        <Routes>
-          <Route path="*" element={<FoundationHomePage />} />
-        </Routes>
-      </Layout>
+      <Routes>
+        <Route element={<GuestOnlyRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
+
+        <Route
+          path="/"
+          element={
+            <Layout>
+              <HomePage />
+            </Layout>
+          }
+        />
+
+        <Route
+          path="/o/:slug"
+          element={
+            <Layout>
+              <PublicOrganizationPage />
+            </Layout>
+          }
+        />
+
+        <Route element={<ProtectedRoute />}>
+          <Route
+            path="/account"
+            element={
+              <Layout>
+                <AccountPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations"
+            element={
+              <Layout>
+                <OrganizationsPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/new"
+            element={
+              <Layout>
+                <CreateOrganizationPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/:organizationId"
+            element={
+              <Layout>
+                <OrganizationDashboardPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <Layout>
+                <NotificationsPage />
+              </Layout>
+            }
+          />
+        </Route>
+
+        <Route element={<SuperAdminRoute />}>
+          <Route
+            path="/admin/organizations"
+            element={
+              <Layout>
+                <AdminOrganizationsPage />
+              </Layout>
+            }
+          />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </BrowserRouter>
   );
 }

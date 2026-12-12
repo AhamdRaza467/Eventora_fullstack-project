@@ -5,11 +5,13 @@ import request from 'supertest';
 import { type App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { Public } from '../src/common/decorators/public.decorator.js';
 import { PaginationQueryDto } from '../src/common/dto/pagination-query.dto.js';
 import { ok } from '../src/common/interfaces/api-response.interface.js';
 import { ParseUuidV4Pipe } from '../src/common/pipes/parse-uuid-v4.pipe.js';
 import { configureApp } from '../src/common/setup-app.js';
 
+@Public()
 @Controller('foundation-probe')
 class FoundationProbeController {
   @Get('items')

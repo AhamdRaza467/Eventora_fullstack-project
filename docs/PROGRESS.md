@@ -1,6 +1,6 @@
 # Eventora — Implementation Progress
 
-## Current Phase: Phase 2 — Checkpoint 3 Stage 3A Complete (Design Review Required Before Stage 3B)
+## Current Phase: Phase 3 Complete (M03–M04, Organizations, Notifications & Super Admin — Phase 4 Next)
 
 ### Phase 1 Implemented Artifacts
 - Root Git repo initialized (`main`), `.gitignore`, `README.md`, `AGENTS.md`, `docs/PROGRESS.md`
@@ -37,6 +37,38 @@
   - Added `@IsUtf8ByteLength(min, max)` validator + unit tests (8–72 UTF-8 bytes for bcrypt).
   - Added `OtpPurpose`, `EmailOtpEntity` (`email_otps`), and `RefreshSessionEntity` (`refresh_sessions`) matching M02 schema without altering migrations.
 
+- **Checkpoint 3 — Stage 3B (`AuthModule`, Global `JwtAuthGuard`, `AppThrottlerGuard`, & `UsersController`):**
+  - Extracted shared `parseAllowedOrigins` helper (`backend/src/common/utils/origins.util.ts`) used by both `configureApp` CORS and `/auth/refresh` + `/auth/logout` `Origin` validation.
+  - Implemented `UsersController` (`GET /api/v1/users/me`) returning `ok(UserSummaryDto)` via `@CurrentUser()` (`backend/src/users/users.controller.ts`) and marked `HealthController` `@Public()`.
+  - Implemented `JwtAuthGuard` (`backend/src/auth/guards/jwt-auth.guard.ts`): honors `@Public()`, verifies `Bearer` JWT access tokens, validates UUID `sub`, loads the live user record from PostgreSQL, and rejects non-`ACTIVE` accounts with `403 ACCOUNT_NOT_ACTIVE`.
+  - Implemented `AuthModule`, `AuthController`, `AuthService`, and validated DTOs (`backend/src/auth/`):
+    - `POST /api/v1/auth/register`: bcrypt password hashing, 8–72 UTF-8 byte enforcement, transactional pending user + keyed HMAC-SHA256 `EMAIL_VERIFICATION` OTP creation, post-commit email delivery (survives SMTP failures), `409 EMAIL_TAKEN` on existing emails (`C-1`).
+    - `POST /api/v1/auth/email/verify` & `POST /api/v1/auth/email/resend`: atomic attempt counter before constant-time HMAC verification (5-attempt lockout), single-use transactional activation, 60-second resend cooldown, generic `400 INVALID_OTP` / `200` responses.
+    - `POST /api/v1/auth/login`: timing-equalized bcrypt verification before account status checks (`401 INVALID_CREDENTIALS` vs `403 EMAIL_NOT_VERIFIED` / `403 ACCOUNT_NOT_ACTIVE`), per-session SHA-256 refresh token persistence, 15-minute JWT access token, 7-day `HttpOnly` `SameSite=Lax` cookie (`eventora_refresh`, `Path=/api/v1/auth`, `Secure` in production).
+    - `POST /api/v1/auth/refresh` & `POST /api/v1/auth/logout`: strict `Origin` allowlist check (`403 ORIGIN_NOT_ALLOWED`), atomic refresh token rotation with 10-second grace window (access token only, no second rotation/cookie) and post-grace reuse session revocation, idempotent session-scoped logout.
+    - `POST /api/v1/auth/password/forgot` & `POST /api/v1/auth/password/reset`: 60-second cooldown `PASSWORD_RESET` OTP, transactional password update + full refresh session revocation (`FR-AUTH-12`).
+  - Wired `APP_GUARD` order in `AppModule` (`JwtAuthGuard` before `AppThrottlerGuard`, resolving `M-3`) and applied `10/min` per-IP `@Throttle` limits on `/auth/*` routes except `/auth/refresh` and `/auth/logout`.
+  - Added unit tests (`auth.service.spec.ts`, `jwt-auth.guard.spec.ts`, `users.controller.spec.ts`) and PostgreSQL-backed E2E tests (`backend/test/auth.e2e-spec.ts` on `eventora_test`).
+
+- **Checkpoint 4 — Auth Frontend (`frontend/src/features/auth/`, Gallery Modern UI):**
+  - Updated `frontend/index.html`, `frontend/src/index.css`, and `frontend/src/components/Layout.tsx` + `Layout.module.css` with Eventora Gallery Modern design tokens (`#F5F1EA` background, `#FFFFFF`/`#FDFBF7` surfaces, `#B83B1D` primary, `Playfair Display` / `Alata` / `Red Hat Mono`) and auth-aware navigation/logout controls.
+  - Exported single-flight `refreshAccessToken()` from `frontend/src/api/client.ts` (preserving in-memory access token storage and `withCredentials: true` for the `HttpOnly` `eventora_refresh` cookie).
+  - Implemented `auth.types.ts`, `auth.api.ts`, `auth-errors.ts`, `auth.schemas.ts` (Zod validation matching backend rules including 8–72 UTF-8 byte passwords), `useCountdown.ts`, `auth-context.ts`, `AuthProvider.tsx` (mount-time session restoration via `/auth/refresh` + `/users/me`, `onAuthFailure` session-expired handling, centralized `login`/`logout`), and `RouteGuards.tsx` (`ProtectedRoute`, `GuestOnlyRoute`).
+  - Implemented responsive, accessible auth screens and components (`AuthShell`, `AuthBanner`, `PasswordInput`, 6-box paste-aware `OtpInput`):
+    - `/register` (`RegisterPage`), `/verify-email` (`VerifyEmailPage` with 60s resend countdown), `/login` (`LoginPage` with `EMAIL_NOT_VERIFIED` redirect action and `ACCOUNT_NOT_ACTIVE` / session-expired banners), `/forgot-password` (`ForgotPasswordPage`), `/reset-password` (`ResetPasswordPage` with 60s recovery resend countdown and session revocation notice), `/account` (`AccountPage` protected route), and `/` (`HomePage`).
+  - Verified `frontend` production build (`tsc -b && vite build`) and `oxlint` (0 warnings, 0 errors across 27 files).
+
+### Phase 3 Completed (Migrations M03–M04, Organizations, Notifications & Super Admin)
+- **Migrations (`backend/src/database/migrations/`):**
+  - Implemented `M03Organizations1733700003000` (`organizations`, `organization_members`, `trg_organizations_updated_at`, `trg_organizations_status_guard`, `ix_organization_members_user_id`) and `M04Notifications1733700004000` (`notifications`, `ix_notifications_user_created`, `ix_notifications_user_unread`), verified forward + rollback + re-run on `eventora_test` and forward-only apply on `eventora` (with `eventora_app` `SELECT/INSERT/UPDATE` default grants and no `DELETE`).
+- **Backend (`OrganizationsModule`, `NotificationsModule`, `AdminModule`):**
+  - `OrganizationsModule` (`backend/src/organizations/`, `organizations → users`): `POST /api/v1/organizations` (transactional creation + `ORG_ADMIN` membership, `409 SLUG_TAKEN`), `GET /api/v1/organizations/me`, `GET /api/v1/organizations/:organizationId` (`404` non-member isolation), `GET /api/v1/organizations/:organizationId/members`, `POST /api/v1/organizations/:organizationId/admins` (`10/min` throttle, `404 USER_NOT_FOUND` for unknown/inactive users, idempotent `200`/`201`), and `@Public()` `GET /api/v1/public/organizations/:slug` (`events: []` until Phase 4 M05 `events` is implemented).
+  - `NotificationsModule` (`backend/src/notifications/`, `notifications → organizations, users`): `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count` (`60/min`), `PATCH /api/v1/notifications/read-all`, `PATCH /api/v1/notifications/:notificationId/read` (idempotent `COALESCE(read_at, now())`, `404` ownership isolation), plus best-effort chunked post-commit `notifyUsers` / `notifyOrgAdmins` helpers.
+  - `AdminModule` (`backend/src/admin/`, `admin → organizations`): `SuperAdminGuard` (`403 FORBIDDEN` for non-super-admins), `GET /api/v1/admin/organizations` (optional `status` filter; `eventsCount: 0` until Phase 4 M05), `POST /api/v1/admin/organizations/:organizationId/suspend`, `POST /api/v1/admin/organizations/:organizationId/reactivate` (`409 INVALID_TRANSITION`, `404 ORGANIZATION_NOT_FOUND`).
+  - Added unit tests (`organizations.service.spec.ts`, `notifications.service.spec.ts`, `super-admin.guard.spec.ts`) and PostgreSQL E2E suite (`backend/test/organizations-notifications.e2e-spec.ts` on `eventora_test`).
+- **Frontend (`frontend/src/features/org-dashboard/`, `notifications/`, `admin/`):**
+  - Implemented `OrganizationsPage` (`/organizations`), `CreateOrganizationPage` (`/organizations/new` with auto-slug preview & `409 SLUG_TAKEN` mapping), `OrganizationDashboardPage` (`/organizations/:organizationId` with workspace switcher, `SUSPENDED` notice, members table, and add-admin form), `PublicOrganizationPage` (`/o/:slug`), `NotificationBell` (30s unread polling in `Layout`) + `NotificationsPage` (`/notifications`), and `SuperAdminRoute`-protected `AdminOrganizationsPage` (`/admin/organizations` with status filters and suspend/reactivate actions).
+
 ### Baseline Docs Inspected
 - `docs/01-requirements (1).md` (v1.1)
 - `docs/02-architecture-v1.7.md` (v1.7)
@@ -48,19 +80,19 @@
 
 ### Build Plan (per `04-api.md` §25 & `02-architecture.md` §19)
 1. **Phase 1 (Done):** Project Foundation & Environment Setup
-2. **Phase 2 (In Progress — Checkpoint 3 Stage 3A Done; Design Review Pending Before Stage 3B):** Database Migrations M01–M02 + `mail`, `users`, `auth`
-3. **Phase 3:** Database Migrations M03–M04 + `organizations`, `notifications`
-4. **Phase 4:** Database Migration M05 + `events` & `ticket_types` *(must include `GRANT DELETE ON events, ticket_types TO eventora_app` per M11)*
+2. **Phase 2 (Done — Backend & Auth Frontend):** Database Migrations M01–M02 + `mail`, `users`, `auth` + Auth Frontend UI (`frontend/src/features/auth/`)
+3. **Phase 3 (Done — Backend & Frontend):** Database Migrations M03–M04 + `organizations`, `notifications`, `admin` (Super Admin org moderation) + Org/Notifications/Admin Frontend UIs
+4. **Phase 4 (Next):** Database Migration M05 + `events` & `ticket_types` *(must include `GRANT DELETE ON events, ticket_types TO eventora_app` per M11, plus wire `events` into `GET /public/organizations/:slug` & `eventsCount` on `GET /admin/organizations`)*
 5. **Phase 5:** Database Migration M06 + `orders` (checkout)
 6. **Phase 6:** Database Migration M07 + `payments` (`MockProvider`), `tickets` (QR issuance & event cancellation)
 7. **Phase 7:** Database Migration M08 + `checkin` (scanner assignments & atomic scan)
 8. **Phase 8:** Database Migration M09 + reconciliation job & review-required resolution + `reports`
 9. **Phase 9:** Database Migration M10 + `support` chat + `admin` (Super Admin) + seed scripts
-10. **Phase 10:** JazzCash Sandbox Provider (once V1–V8 are verified) & Frontend feature UIs
+10. **Phase 10:** JazzCash Sandbox Provider (once V1–V8 are verified) & remaining Frontend feature UIs
 
 ### Finalized Decisions & Remaining Gaps
 - **C-1 (Finalized):** Re-registering an existing email (including `PENDING_VERIFICATION`) returns `409 EMAIL_TAKEN`; OTP resend uses `POST /auth/email/resend`.
-- **Deferred items from Checkpoint 1 review:** `M-3` (user-aware `AppThrottlerGuard`) deferred to Checkpoint 3 alongside `JwtAuthGuard`; `L-2` (Nest starter boilerplate cleanup) deferred to Checkpoint 4.
+- **Deferred items from Checkpoint 1 review:** `M-3` (`AppThrottlerGuard` wired after `JwtAuthGuard`) resolved in Checkpoint 3 Stage 3B; `L-2` (Nest starter boilerplate cleanup) deferred to Checkpoint 4.
 - **JazzCash V1–V8 (`02 §20.2`):** Pending verification against official JazzCash documentation/sandbox. `MockProvider` will be used until verified.
 - **PostgreSQL 19.0 & CLI tools:** `psql (PostgreSQL) 19.0` and `pg_dump (PostgreSQL) 19.0` are installed and verified; `eventora` and `eventora_test` run with split `eventora_owner`/`eventora_app` roles.
 - **`05-ui-pages.md`:** Not present as a markdown file in `docs/`, though `stitch_eventora_saas_design_system (10).zip` provides HTML screen references.

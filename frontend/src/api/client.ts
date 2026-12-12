@@ -36,7 +36,7 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-async function refreshAccessToken(): Promise<string | null> {
+export async function refreshAccessToken(): Promise<string | null> {
   if (!refreshPromise) {
     refreshPromise = apiClient
       .post<ApiSuccessResponse<{ accessToken: string }>>('/auth/refresh')

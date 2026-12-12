@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './filters/all-exceptions.filter.js';
 import { createAppValidationPipe } from './pipes/app-validation.pipe.js';
+import { parseAllowedOrigins } from './utils/origins.util.js';
 
 export function configureApp(app: INestApplication): void {
   const configService = app.get(ConfigService);
@@ -25,10 +26,7 @@ export function configureApp(app: INestApplication): void {
   app.use(helmet());
   app.use(cookieParser());
 
-  const allowedOrigins = frontendUrl
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const allowedOrigins = parseAllowedOrigins(frontendUrl);
 
   app.enableCors({
     origin: (
