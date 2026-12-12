@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
+import { formatOrganizationStatus } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import type { OrganizationStatus } from '../org-dashboard/organizations.types';
 import {
@@ -165,7 +166,7 @@ export function AdminOrganizationsPage() {
                               : styles.badgeSuspended
                           }
                         >
-                          {org.status}
+                          {formatOrganizationStatus(org.status)}
                         </span>
                       </td>
                       <td className={styles.mono}>{org.eventsCount}</td>

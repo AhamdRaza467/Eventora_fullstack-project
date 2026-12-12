@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
 import { AuthBanner } from '../auth/components/AuthBanner';
@@ -31,7 +31,14 @@ function describeTicketAvailability(
 
 export function PublicEventDetailPage() {
   const { eventId = '' } = useParams();
-  const [renderedAt] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const detailQuery = useQuery({
     queryKey: ['events', 'public', 'detail', eventId],
@@ -64,7 +71,16 @@ export function PublicEventDetailPage() {
     return null;
   }
 
-  const hasEnded = new Date(event.endTime).getTime() <= renderedAt;
+  const hasEnded = new Date(event.endTime).getTime() <= nowMs;
+  const anyTierOpen =
+    !hasEnded &&
+    event.ticketTypes.some(
+      (tier) =>
+        tier.available > 0 &&
+        (!tier.salesStartAt ||
+          new Date(tier.salesStartAt).getTime() <= nowMs) &&
+        (!tier.salesEndAt || new Date(tier.salesEndAt).getTime() > nowMs),
+    );
 
   return (
     <section className={styles.page}>
@@ -97,6 +113,12 @@ export function PublicEventDetailPage() {
             Organized by{' '}
             <Link to={`/o/${event.organization.slug}`}>
               <strong>{event.organization.name}</strong>
+            </Link>{' '}
+            ·{' '}
+            <Link
+              to={`/support?organizationId=${event.organization.id}&title=${encodeURIComponent(event.organization.name)}`}
+            >
+              Contact Organizer
             </Link>
           </p>
 
@@ -154,9 +176,9 @@ export function PublicEventDetailPage() {
                   !hasEnded &&
                   tier.available > 0 &&
                   (!tier.salesStartAt ||
-                    new Date(tier.salesStartAt).getTime() <= renderedAt) &&
+                    new Date(tier.salesStartAt).getTime() <= nowMs) &&
                   (!tier.salesEndAt ||
-                    new Date(tier.salesEndAt).getTime() > renderedAt);
+                    new Date(tier.salesEndAt).getTime() > nowMs);
 
                 return (
                   <div key={tier.id} className={styles.ticketTierCard}>
@@ -167,7 +189,7 @@ export function PublicEventDetailPage() {
                       </span>
                     </div>
                     <span className={styles.helperText}>
-                      {describeTicketAvailability(tier, renderedAt)}
+                      {describeTicketAvailability(tier, nowMs)}
                     </span>
                     {tier.salesStartAt || tier.salesEndAt ? (
                       <span className={styles.helperText}>
@@ -198,8 +220,11 @@ export function PublicEventDetailPage() {
           )}
 
           <p className={styles.helperText}>
-            Select an available ticket tier above to enter attendee names and
-            create your checkout order.
+            {anyTierOpen
+              ? 'Select an available ticket tier above to enter attendee names and create your checkout order.'
+              : hasEnded
+                ? 'This event has ended and ticket checkout is closed.'
+                : 'Ticket sales are currently unavailable or sold out for this event.'}
           </p>
         </aside>
       </div>

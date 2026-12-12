@@ -64,6 +64,12 @@ const DEFAULT_ERROR_MESSAGES: Record<string, string> = {
   PAYMENT_PROVIDER_UNAVAILABLE:
     'The payment provider could not be reached. No final state was inferred; please check again shortly.',
   TICKET_NOT_FOUND: 'Ticket not found.',
+  ASSIGNMENT_NOT_FOUND: 'Scanner assignment not found.',
+  ALREADY_ASSIGNED:
+    'This user already has an active scanner assignment for this event.',
+  CONVERSATION_NOT_FOUND: 'Support conversation not found.',
+  CONVERSATION_ALREADY_ACTIVE:
+    'You already have an active support conversation for this topic.',
   NOTIFICATION_NOT_FOUND: 'Notification not found.',
   INVALID_TRANSITION: 'This action is not allowed in the current state.',
   RATE_LIMITED: 'Too many attempts. Please wait a moment before trying again.',

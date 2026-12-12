@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { formatUserStatus } from '../../../utils/status-labels';
 import { fetchCurrentUser } from '../auth.api';
 import { useAuth } from '../auth-context';
 import { parseApiError } from '../auth-errors';
@@ -31,20 +32,20 @@ export function AccountPage() {
 
   async function handleSignOut() {
     await logout();
-    navigate('/login', { replace: true });
+    navigate('/login', { replace: true, state: null });
   }
 
   return (
     <section className={styles.page}>
       <div className={styles.hero}>
         <div>
-          <span className={styles.kicker}>AUTHENTICATED ACCOUNT · PROTECTED ROUTE</span>
+          <span className={styles.kicker}>MY ACCOUNT</span>
           <h1 className={styles.title}>
             Welcome{profile ? `, ${profile.name}` : ''}
           </h1>
           <p className={styles.subtitle}>
-            Your session is active via in-memory JWT access tokens and an
-            HttpOnly refresh cookie.
+            Manage your Eventora profile, event workspaces, and account access
+            in one place.
           </p>
         </div>
 
@@ -55,7 +56,7 @@ export function AccountPage() {
             onClick={() => void handleVerifySession()}
             disabled={meQuery.isFetching || isLoggingOut}
           >
-            {meQuery.isFetching ? 'Checking /users/me…' : 'Refresh Profile'}
+            {meQuery.isFetching ? 'Refreshing…' : 'Refresh Profile'}
           </button>
           <button
             type="button"
@@ -94,7 +95,9 @@ export function AccountPage() {
               <div className={styles.row}>
                 <dt className={styles.dt}>Account status</dt>
                 <dd className={styles.dd}>
-                  <span className={styles.statusPill}>{profile.status}</span>
+                  <span className={styles.statusPill}>
+                    {formatUserStatus(profile.status)}
+                  </span>
                 </dd>
               </div>
               <div className={styles.row}>
@@ -110,8 +113,9 @@ export function AccountPage() {
         <article className={styles.card}>
           <h2 className={styles.cardHeading}>Workspaces &amp; Activity</h2>
           <p className={styles.subtitle}>
-            Launch or manage your organizations, inspect notifications, or open
-            platform controls if assigned.
+            {profile?.isSuperAdmin
+              ? 'Manage your organizations, notifications, or open the Super Admin console.'
+              : 'Manage your organizations, browse events, or check your notifications.'}
           </p>
           <div className={styles.actions}>
             <Link to="/organizations" className={styles.secondaryBtn}>

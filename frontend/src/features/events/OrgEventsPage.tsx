@@ -199,6 +199,24 @@ export function OrgEventsPage() {
                         >
                           Manage
                         </Link>
+                        <Link
+                          to={`/organizations/${org.id}/events/${ev.id}/orders`}
+                          className={styles.smallBtn}
+                        >
+                          Orders
+                        </Link>
+                        <Link
+                          to={`/organizations/${org.id}/events/${ev.id}/scanners`}
+                          className={styles.smallBtn}
+                        >
+                          Scanners
+                        </Link>
+                        <Link
+                          to={`/organizations/${org.id}/events/${ev.id}/reports`}
+                          className={styles.smallBtn}
+                        >
+                          Reports
+                        </Link>
                         {ev.status === 'PUBLISHED' ? (
                           <Link
                             to={`/events/${ev.id}`}

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
+import { formatTicketStatus } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import { formatEventDateRange } from '../events/events.formatters';
 import styles from '../orders/Orders.module.css';
@@ -102,7 +103,7 @@ export function MyTicketsPage() {
           <h2 className={styles.sectionTitle}>No Tickets Yet</h2>
           <p className={styles.muted}>
             {statusFilter
-              ? `You have no tickets with status ${statusFilter}.`
+              ? `You have no tickets with "${formatTicketStatus(statusFilter)}" status.`
               : 'Completed orders automatically issue digital QR tickets here.'}
           </p>
         </div>
@@ -133,7 +134,7 @@ export function MyTicketsPage() {
                           : styles.badgeExpired
                     }
                   >
-                    {ticket.status}
+                    {formatTicketStatus(ticket.status)}
                   </span>
                 </div>
 

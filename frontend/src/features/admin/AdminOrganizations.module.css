@@ -95,9 +95,29 @@
 .table th,
 .table td {
   text-align: left;
-  padding: 0.875rem 1rem;
+  padding: 0.8rem 0.85rem;
   border-bottom: 1px solid var(--outline-variant);
   vertical-align: middle;
+}
+
+.table td:first-child,
+.table td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+
+.table th:last-child,
+.table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+@media (max-width: 1040px) {
+  .table th,
+  .table td {
+    padding: 0.68rem 0.6rem;
+    font-size: 0.8125rem;
+  }
 }
 
 .table th {
@@ -146,6 +166,7 @@
   color: var(--on-error-container);
   font-size: 0.8125rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -158,6 +179,7 @@
   color: var(--on-success-container);
   font-size: 0.8125rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 

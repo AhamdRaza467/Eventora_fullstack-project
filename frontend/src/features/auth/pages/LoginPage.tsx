@@ -1,9 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth-context';
 import { parseApiError } from '../auth-errors';
+import {
+  type RedirectLocationState,
+  resolvePostLoginPath,
+} from '../auth-redirect.utils';
 import { type LoginFormValues, loginSchema } from '../auth.schemas';
 import { AuthBanner, type BannerTone } from '../components/AuthBanner';
 import { AuthShell } from '../components/AuthShell';
@@ -19,15 +23,27 @@ const NOTICE_TONE: Record<AuthNoticeKind, BannerTone> = {
   password_reset: 'success',
 };
 
-interface LoginLocationState {
+interface LoginLocationState extends RedirectLocationState {
   email?: string;
-  from?: { pathname?: string; search?: string };
 }
 
 export function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { login, authNotice, clearAuthNotice } = useAuth();
+  const {
+    login,
+    authNotice,
+    previousUserEmail,
+    suppressNextFromCapture,
+    clearAuthNotice,
+    consumeSuppressNextFromCapture,
+  } = useAuth();
+
+  useEffect(() => {
+    if (suppressNextFromCapture) {
+      consumeSuppressNextFromCapture();
+    }
+  }, [suppressNextFromCapture, consumeSuppressNextFromCapture]);
 
   const routeState = (location.state as LoginLocationState | null) ?? null;
   const initialEmail = routeState?.email ?? authNotice?.email ?? '';
@@ -53,8 +69,15 @@ export function LoginPage() {
 
   async function onSubmit(values: LoginFormValues) {
     setLoginError(null);
-    clearAuthNotice();
     const normalizedEmail = values.email.trim().toLowerCase();
+    const target = resolvePostLoginPath({
+      state: routeState,
+      nextUserEmail: normalizedEmail,
+      previousUserEmail,
+      authNotice,
+      skipProtectedFrom: suppressNextFromCapture,
+    });
+    clearAuthNotice();
 
     try {
       await login({
@@ -62,12 +85,7 @@ export function LoginPage() {
         password: values.password,
       });
 
-      const fromPath = routeState?.from?.pathname;
-      const target =
-        fromPath && fromPath.startsWith('/') && fromPath !== '/login'
-          ? `${fromPath}${routeState.from?.search ?? ''}`
-          : '/account';
-      navigate(target, { replace: true });
+      navigate(target, { replace: true, state: null });
     } catch (error) {
       const parsed = parseApiError(error);
       for (const [field, messages] of Object.entries(parsed.fieldErrors)) {

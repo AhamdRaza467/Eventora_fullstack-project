@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
@@ -9,6 +10,7 @@ import styles from '../orders/Orders.module.css';
 export function MockPaymentPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const merchantRef = searchParams.get('merchantRef') ?? '';
   const orderId = searchParams.get('orderId') ?? '';
@@ -43,6 +45,16 @@ export function MockPaymentPage() {
         amountPaisa: amountPaisaRaw,
         currency,
         sig,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['tickets'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        queryClient.invalidateQueries({ queryKey: ['events', 'public'] }),
+      ]);
+      await queryClient.refetchQueries({
+        queryKey: ['orders', 'detail', orderId],
+        exact: true,
       });
       navigate(`/orders/${orderId}`, { replace: true });
     } catch (error) {

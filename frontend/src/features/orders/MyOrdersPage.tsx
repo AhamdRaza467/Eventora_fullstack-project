@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
+import { formatOrderStatus } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import { formatEventDateTime, formatPricePkr } from '../events/events.formatters';
 import { statusBadgeClass } from './order-status-badge';
@@ -20,8 +21,10 @@ const STATUS_FILTERS: Array<{ label: string; value: OrderStatus | '' }> = [
 ];
 
 export function MyOrdersPage() {
+  const [searchParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
   const [page, setPage] = useState(1);
+  const paymentNotice = searchParams.get('payment');
 
   const ordersQuery = useQuery({
     queryKey: ['orders', 'mine', statusFilter, page],
@@ -53,6 +56,14 @@ export function MyOrdersPage() {
           Browse Events
         </Link>
       </div>
+
+      {paymentNotice === 'unverified' ? (
+        <AuthBanner
+          tone="warning"
+          title="Payment Return Could Not Be Verified"
+          message="Browser redirects do not confirm payments on their own. Open your order below to inspect the server-verified payment status."
+        />
+      ) : null}
 
       <div
         className={styles.filterRow}
@@ -89,7 +100,7 @@ export function MyOrdersPage() {
           <h2 className={styles.sectionTitle}>No Orders Found</h2>
           <p className={styles.muted}>
             {statusFilter
-              ? `You have no orders in ${statusFilter} status.`
+              ? `You have no orders with "${formatOrderStatus(statusFilter)}" status.`
               : 'When you start checkout for an event, your orders will appear here.'}
           </p>
         </div>
@@ -122,7 +133,7 @@ export function MyOrdersPage() {
                     </td>
                     <td>
                       <span className={statusBadgeClass(order.status)}>
-                        {order.status}
+                        {formatOrderStatus(order.status)}
                       </span>
                     </td>
                     <td className={styles.helperText}>

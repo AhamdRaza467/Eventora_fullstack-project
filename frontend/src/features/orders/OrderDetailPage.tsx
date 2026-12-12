@@ -1,15 +1,26 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
+import {
+  formatOrderStatus,
+  formatPaymentProvider,
+  formatPaymentStatus,
+  formatTicketStatus,
+} from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import {
   formatEventDateRange,
   formatEventDateTime,
   formatPricePkr,
 } from '../events/events.formatters';
+import { QrCodeCanvas } from '../tickets/QrCodeCanvas';
 import { statusBadgeClass } from './order-status-badge';
-import { fetchMyOrderDetails } from './orders.api';
+import {
+  fetchMyOrderDetails,
+  performPaymentRedirect,
+  startOrderPayment,
+} from './orders.api';
 import styles from './Orders.module.css';
 
 function getCountdownLabel(expiresAtIso: string, nowMs: number): string {
@@ -25,13 +36,31 @@ function getCountdownLabel(expiresAtIso: string, nowMs: number): string {
 
 export function OrderDetailPage() {
   const { orderId = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [startingPayment, setStartingPayment] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const returnedFromGateway = searchParams.get('payment') === 'returned';
 
   const detailQuery = useQuery({
     queryKey: ['orders', 'detail', orderId],
     queryFn: () => fetchMyOrderDetails(orderId),
     enabled: Boolean(orderId),
     retry: false,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (
+        data?.status === 'PENDING_PAYMENT' &&
+        data.payment &&
+        (data.payment.status === 'INITIATED' ||
+          data.payment.status === 'PENDING')
+      ) {
+        return 3000;
+      }
+      return false;
+    },
   });
 
   useEffect(() => {
@@ -66,6 +95,27 @@ export function OrderDetailPage() {
   }
 
   const order = detailQuery.data;
+  const isUnexpiredPending =
+    order.status === 'PENDING_PAYMENT' &&
+    new Date(order.expiresAt).getTime() > nowMs;
+  const canStartPayment =
+    isUnexpiredPending &&
+    !order.payment &&
+    order.event.status === 'PUBLISHED';
+
+  async function handleStartPayment() {
+    if (startingPayment) return;
+    setPayError(null);
+    setStartingPayment(true);
+    try {
+      const response = await startOrderPayment(order.id);
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
+      performPaymentRedirect(response.redirect, (to) => navigate(to));
+    } catch (error) {
+      setPayError(parseApiError(error).message);
+      setStartingPayment(false);
+    }
+  }
 
   return (
     <section className={styles.page}>
@@ -79,8 +129,80 @@ export function OrderDetailPage() {
           <h1 className={styles.title}>{order.event.title}</h1>
           <p className={styles.mono}>{order.id}</p>
         </div>
-        <span className={statusBadgeClass(order.status)}>{order.status}</span>
+        <span className={statusBadgeClass(order.status)}>
+          {formatOrderStatus(order.status)}
+        </span>
       </div>
+
+      {returnedFromGateway && order.status === 'PENDING_PAYMENT' ? (
+        <AuthBanner
+          tone="info"
+          title="Verifying Payment Status"
+          message="Returned from the payment gateway. Eventora is verifying your payment server-side—if checkout was closed without payment, this order expires 15 minutes after creation so you can start a new checkout."
+        />
+      ) : null}
+
+      {returnedFromGateway && order.status === 'PAID' ? (
+        <AuthBanner
+          tone="success"
+          title="Payment Confirmed"
+          message="Your payment has been verified server-side and your QR tickets are ready below."
+        />
+      ) : null}
+
+      {order.status === 'EXPIRED' ? (
+        <AuthBanner
+          tone="warning"
+          title="Closed Without Payment"
+          message={
+            order.payment?.status === 'FAILED'
+              ? 'Your payment attempt was declined or failed, and this checkout order is now closed.'
+              : 'This checkout window elapsed without a completed payment. No inventory was reserved or charged.'
+          }
+          action={
+            order.event.status === 'PUBLISHED' ? (
+              <Link
+                to={`/events/${order.event.id}/checkout`}
+                className={styles.secondaryBtn}
+              >
+                Start New Checkout →
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : null}
+
+      {order.status === 'REVIEW_REQUIRED' ? (
+        <AuthBanner
+          tone="warning"
+          title="Order Under Organizer Review"
+          message="Your payment needs manual verification by the event organizer. You will receive a notification once tickets are issued or a manual refund is started."
+          action={
+            <Link
+              to={`/support?orderId=${order.id}&title=${encodeURIComponent(order.event.title)}`}
+              className={styles.secondaryBtn}
+            >
+              Contact Organizer →
+            </Link>
+          }
+        />
+      ) : null}
+
+      {order.status === 'REFUND_PENDING' ? (
+        <AuthBanner
+          tone="info"
+          title="Manual Refund In Progress"
+          message="The organizer has initiated a manual refund outside Eventora and will mark this order refunded once completed."
+        />
+      ) : null}
+
+      {order.status === 'REFUNDED' ? (
+        <AuthBanner
+          tone="info"
+          title="Order Refunded"
+          message="The organizer has marked this order as manually refunded."
+        />
+      ) : null}
 
       {order.event.status === 'CANCELLED' ? (
         <AuthBanner
@@ -174,12 +296,116 @@ export function OrderDetailPage() {
         </div>
 
         <aside className={styles.summaryCard}>
-          <h2 className={styles.sectionTitle}>Payment &amp; Tickets Status</h2>
-          <p className={styles.muted}>
-            {order.payment
-              ? `Payment status: ${order.payment.status}`
-              : 'Payment initiation and QR ticket issuance belong to the next milestone.'}
-          </p>
+          <h2 className={styles.sectionTitle}>Payment &amp; Tickets</h2>
+          {payError ? <AuthBanner tone="error" message={payError} /> : null}
+
+          {order.payment ? (
+            <dl className={styles.dl}>
+              <div className={styles.dlRow}>
+                <dt className={styles.muted}>Provider</dt>
+                <dd>{formatPaymentProvider(order.payment.provider)}</dd>
+              </div>
+              <div className={styles.dlRow}>
+                <dt className={styles.muted}>Payment status</dt>
+                <dd>{formatPaymentStatus(order.payment.status)}</dd>
+              </div>
+              <div className={styles.dlRow}>
+                <dt className={styles.muted}>Merchant ref</dt>
+                <dd className={styles.mono}>{order.payment.merchantReference}</dd>
+              </div>
+              {order.payment.providerReference ? (
+                <div className={styles.dlRow}>
+                  <dt className={styles.muted}>Provider ref</dt>
+                  <dd className={styles.mono}>
+                    {order.payment.providerReference}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : (
+            <p className={styles.muted}>
+              {canStartPayment
+                ? 'No payment initiated yet. Complete payment before checkout expiry to issue your QR tickets.'
+                : 'No payment record found for this order.'}
+            </p>
+          )}
+
+          {order.status === 'PENDING_PAYMENT' &&
+          order.payment &&
+          (order.payment.status === 'INITIATED' ||
+            order.payment.status === 'PENDING') ? (
+            <p className={styles.helperText}>
+              Checking payment status automatically every 3 seconds…
+            </p>
+          ) : null}
+
+          {canStartPayment ? (
+            <button
+              type="button"
+              disabled={startingPayment}
+              onClick={() => void handleStartPayment()}
+              className={styles.primaryBtn}
+            >
+              {startingPayment ? 'Starting Payment…' : 'Pay Now →'}
+            </button>
+          ) : null}
+
+          {order.tickets.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                <h3 className={styles.sectionTitle} style={{ fontSize: '1.02rem' }}>
+                  Issued Tickets ({order.tickets.length})
+                </h3>
+                <Link
+                  to={`/tickets?eventId=${order.event.id}`}
+                  className={styles.secondaryBtn}
+                >
+                  Open in My Tickets
+                </Link>
+              </div>
+              {order.tickets.map((ticket) => (
+                <div
+                  key={ticket.id}
+                  style={{
+                    border: '1px solid var(--outline-variant)',
+                    borderRadius: 'var(--radius)',
+                    padding: '0.75rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem',
+                    backgroundColor: 'var(--surface)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <strong>{ticket.attendeeName}</strong>
+                    <span className={styles.helperText}>
+                      {formatTicketStatus(ticket.status)}
+                    </span>
+                  </div>
+                  {ticket.qrValue && ticket.status === 'ISSUED' ? (
+                    <div style={{ display: 'flex', justifyContent: 'center', padding: '0.25rem 0' }}>
+                      <QrCodeCanvas
+                        value={ticket.qrValue}
+                        size={140}
+                        alt={`QR code for ${ticket.attendeeName}`}
+                      />
+                    </div>
+                  ) : null}
+                  <Link to={`/tickets/${ticket.id}`} className={styles.secondaryBtn}>
+                    View Ticket Details
+                  </Link>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          <Link
+            to={`/support?orderId=${order.id}&title=${encodeURIComponent(order.event.title)}`}
+            className={styles.secondaryBtn}
+          >
+            Contact Organizer
+          </Link>
+
           {order.event.status === 'PUBLISHED' ? (
             <Link
               to={`/events/${order.event.id}`}

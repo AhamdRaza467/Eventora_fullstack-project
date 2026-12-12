@@ -2,6 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
+import {
+  formatOrganizationRole,
+  formatOrganizationStatus,
+} from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import { fetchMyOrganizations } from './organizations.api';
 import styles from './Organizations.module.css';
@@ -72,7 +76,7 @@ export function OrganizationsPage() {
                         : styles.badgeSuspended
                     }
                   >
-                    {org.status}
+                    {formatOrganizationStatus(org.status)}
                   </span>
                 </div>
                 <span className={styles.slugText}>/o/{org.slug}</span>
@@ -80,7 +84,9 @@ export function OrganizationsPage() {
                   <p className={styles.descText}>{org.description}</p>
                 ) : null}
                 <div className={styles.badgeRow}>
-                  <span className={styles.badgeRole}>{org.role}</span>
+                  <span className={styles.badgeRole}>
+                    {formatOrganizationRole(org.role)}
+                  </span>
                 </div>
               </div>
 

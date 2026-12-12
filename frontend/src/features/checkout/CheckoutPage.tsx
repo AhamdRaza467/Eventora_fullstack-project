@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
+import { formatOrderStatus } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import { fetchPublicEventDetails } from '../events/events.api';
 import {
@@ -10,20 +11,18 @@ import {
   formatPricePkr,
 } from '../events/events.formatters';
 import type { PublicTicketType } from '../events/events.types';
-import { createCheckoutOrder } from '../orders/orders.api';
+import {
+  createCheckoutOrder,
+  performPaymentRedirect,
+  startOrderPayment,
+} from '../orders/orders.api';
 import styles from '../orders/Orders.module.css';
 import type { CheckoutOrder } from '../orders/orders.types';
-
-function isTierOpenForSale(tier: PublicTicketType, nowMs: number): boolean {
-  if (tier.available <= 0) return false;
-  if (tier.salesStartAt && new Date(tier.salesStartAt).getTime() > nowMs) {
-    return false;
-  }
-  if (tier.salesEndAt && new Date(tier.salesEndAt).getTime() <= nowMs) {
-    return false;
-  }
-  return true;
-}
+import {
+  getTierUnavailableReason,
+  isTierOpenForSale,
+  selectActiveEligibleTier,
+} from './checkout.utils';
 
 function formatExpiryCountdown(expiresAtIso: string, nowMs: number): string {
   const diffSec = Math.max(
@@ -39,10 +38,10 @@ function formatExpiryCountdown(expiresAtIso: string, nowMs: number): string {
 export function CheckoutPage() {
   const { eventId = '' } = useParams();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const requestedTierId = searchParams.get('ticketTypeId') ?? '';
   const queryClient = useQueryClient();
 
-  const [renderedAt] = useState(() => Date.now());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [selectedTierId, setSelectedTierId] = useState(requestedTierId);
   const [quantity, setQuantity] = useState(1);
@@ -53,6 +52,8 @@ export function CheckoutPage() {
     blockingOrderId?: string;
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [startingPayment, setStartingPayment] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<CheckoutOrder | null>(
     null,
   );
@@ -65,23 +66,45 @@ export function CheckoutPage() {
   });
 
   useEffect(() => {
-    if (!confirmedOrder) return;
+    const intervalMs = confirmedOrder ? 1000 : 15_000;
     const timer = window.setInterval(() => {
       setNowMs(Date.now());
-    }, 1000);
+    }, intervalMs);
     return () => window.clearInterval(timer);
   }, [confirmedOrder]);
 
   const event = eventQuery.data;
   const ticketTypes = event?.ticketTypes ?? [];
-  const activeTier =
-    ticketTypes.find((t) => t.id === selectedTierId) ??
-    ticketTypes.find((t) => t.id === requestedTierId) ??
-    ticketTypes.find((t) => isTierOpenForSale(t, renderedAt)) ??
-    ticketTypes[0] ??
-    null;
+  const eventEndedFromLoad = event
+    ? new Date(event.endTime).getTime() <= nowMs
+    : false;
+  const hasEligibleTier =
+    !eventEndedFromLoad &&
+    ticketTypes.some((t) => isTierOpenForSale(t, nowMs));
+  const activeTier = selectActiveEligibleTier(
+    ticketTypes,
+    selectedTierId,
+    requestedTierId,
+    nowMs,
+    eventEndedFromLoad,
+  );
+  const requestedTier = requestedTierId
+    ? ticketTypes.find((t) => t.id === requestedTierId) ?? null
+    : null;
+  const requestedTierUnavailableReason =
+    requestedTier && !isTierOpenForSale(requestedTier, nowMs)
+      ? getTierUnavailableReason(requestedTier, nowMs, eventEndedFromLoad)
+      : null;
 
   function handleSelectTier(tier: PublicTicketType) {
+    const checkNow = Date.now();
+    if (
+      (event && new Date(event.endTime).getTime() <= checkNow) ||
+      !isTierOpenForSale(tier, checkNow)
+    ) {
+      setNowMs(checkNow);
+      return;
+    }
     setSelectedTierId(tier.id);
     setSubmitError(null);
     const maxForTier = Math.min(10, Math.max(1, tier.available));
@@ -115,9 +138,38 @@ export function CheckoutPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!activeTier || submitting) return;
+    if (!event || submitting) return;
 
+    const submitNow = Date.now();
+    setNowMs(submitNow);
     setSubmitError(null);
+
+    const endedAtSubmit = new Date(event.endTime).getTime() <= submitNow;
+    if (endedAtSubmit) {
+      setSubmitError({
+        message: 'This event has already ended and is no longer accepting orders.',
+      });
+      return;
+    }
+
+    if (!activeTier || !isTierOpenForSale(activeTier, submitNow)) {
+      const reason = activeTier
+        ? getTierUnavailableReason(activeTier, submitNow, endedAtSubmit)
+        : 'No eligible ticket tier is available for checkout.';
+      setSubmitError({
+        message: reason
+          ? `Selected ticket tier is unavailable (${reason}).`
+          : 'No eligible ticket tier is available for checkout.',
+      });
+      return;
+    }
+
+    if (quantity < 1 || quantity > Math.min(10, activeTier.available)) {
+      setSubmitError({
+        message: `Only ${activeTier.available} tickets remain in "${activeTier.name}". Reduce your quantity to continue.`,
+      });
+      return;
+    }
     const errors: Record<string, string> = {};
     const trimmed = attendeeNames.slice(0, quantity).map((n) => n.trim());
 
@@ -183,7 +235,22 @@ export function CheckoutPage() {
     );
   }
 
+  async function handleStartPayment(orderId: string) {
+    if (startingPayment) return;
+    setPayError(null);
+    setStartingPayment(true);
+    try {
+      const response = await startOrderPayment(orderId);
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
+      performPaymentRedirect(response.redirect, (to) => navigate(to));
+    } catch (error) {
+      setPayError(parseApiError(error).message);
+      setStartingPayment(false);
+    }
+  }
+
   if (confirmedOrder) {
+    const orderExpired = new Date(confirmedOrder.expiresAt).getTime() <= nowMs;
     return (
       <section className={styles.page}>
         <Link to={`/events/${event.id}`} className={styles.backLink}>
@@ -219,7 +286,9 @@ export function CheckoutPage() {
                 <h2 className={styles.sectionTitle}>Order Summary</h2>
                 <p className={styles.mono}>{confirmedOrder.id}</p>
               </div>
-              <span className={styles.badgePending}>{confirmedOrder.status}</span>
+              <span className={styles.badgePending}>
+                {formatOrderStatus(confirmedOrder.status)}
+              </span>
             </div>
 
             <dl className={styles.dl}>
@@ -272,13 +341,25 @@ export function CheckoutPage() {
           <aside className={styles.summaryCard}>
             <h2 className={styles.sectionTitle}>Next Steps</h2>
             <p className={styles.muted}>
-              No tickets are issued until payment is completed in the next
-              milestone. Your spot is not held before payment confirmation.
+              {orderExpired
+                ? 'This order checkout window has elapsed. Start a new order from the event page if tickets remain available.'
+                : 'Proceed to payment before the 15-minute checkout window ends. Tickets are issued immediately after verified payment confirmation.'}
             </p>
+            {payError ? <AuthBanner tone="error" message={payError} /> : null}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              {!orderExpired ? (
+                <button
+                  type="button"
+                  disabled={startingPayment}
+                  onClick={() => void handleStartPayment(confirmedOrder.id)}
+                  className={styles.primaryBtn}
+                >
+                  {startingPayment ? 'Starting Payment…' : 'Pay Now →'}
+                </button>
+              ) : null}
               <Link
                 to={`/orders/${confirmedOrder.id}`}
-                className={styles.primaryBtn}
+                className={styles.secondaryBtn}
               >
                 View Order Details
               </Link>
@@ -292,12 +373,12 @@ export function CheckoutPage() {
     );
   }
 
-  const eventEnded = new Date(event.endTime).getTime() <= renderedAt;
+  const eventEnded = new Date(event.endTime).getTime() <= nowMs;
   const maxSelectableQty = activeTier
     ? Math.min(10, Math.max(1, activeTier.available))
     : 1;
   const selectedTierOpen = activeTier
-    ? isTierOpenForSale(activeTier, renderedAt)
+    ? isTierOpenForSale(activeTier, nowMs)
     : false;
   const estimatedTotalPaisa = activeTier ? activeTier.pricePaisa * quantity : 0;
 
@@ -320,6 +401,18 @@ export function CheckoutPage() {
           tone="error"
           title="Event Ended"
           message="This event has already ended and is no longer accepting orders."
+        />
+      ) : !hasEligibleTier ? (
+        <AuthBanner
+          tone="warning"
+          title="No Ticket Tiers Available for Checkout"
+          message="All ticket tiers for this event are currently sold out or outside their active sales window."
+        />
+      ) : requestedTierUnavailableReason && requestedTier ? (
+        <AuthBanner
+          tone="info"
+          title="Requested Ticket Tier Unavailable"
+          message={`"${requestedTier.name}" is unavailable (${requestedTierUnavailableReason}). Another eligible tier was selected below.`}
         />
       ) : null}
 
@@ -354,8 +447,13 @@ export function CheckoutPage() {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
               {ticketTypes.map((tier) => {
-                const open = isTierOpenForSale(tier, renderedAt);
+                const open = !eventEnded && isTierOpenForSale(tier, nowMs);
                 const selected = activeTier?.id === tier.id;
+                const unavailableReason = getTierUnavailableReason(
+                  tier,
+                  nowMs,
+                  eventEnded,
+                );
                 return (
                   <label
                     key={tier.id}
@@ -369,20 +467,15 @@ export function CheckoutPage() {
                         name="ticketType"
                         value={tier.id}
                         checked={selected}
-                        disabled={submitting}
+                        disabled={submitting || !open}
                         onChange={() => handleSelectTier(tier)}
                       />
                       <div>
                         <strong>{tier.name}</strong>
                         <div className={styles.helperText}>
-                          {tier.available <= 0
-                            ? 'Sold out'
-                            : open
-                              ? `${tier.available} remaining`
-                              : tier.salesStartAt &&
-                                  new Date(tier.salesStartAt).getTime() > renderedAt
-                                ? `Sales open ${formatEventDateTime(tier.salesStartAt)}`
-                                : 'Sales window closed'}
+                          {open
+                            ? `${tier.available} remaining`
+                            : unavailableReason ?? 'Unavailable'}
                         </div>
                       </div>
                     </div>
@@ -402,7 +495,7 @@ export function CheckoutPage() {
             <select
               id="checkout-qty"
               value={quantity}
-              disabled={submitting || !activeTier}
+              disabled={submitting || !activeTier || !selectedTierOpen || eventEnded}
               onChange={(e) =>
                 handleQuantityChange(Number.parseInt(e.target.value, 10))
               }
@@ -440,7 +533,7 @@ export function CheckoutPage() {
                   type="text"
                   maxLength={100}
                   placeholder="Full name (2–100 chars)"
-                  disabled={submitting}
+                  disabled={submitting || !activeTier || !selectedTierOpen || eventEnded}
                   value={attendeeNames[idx] ?? ''}
                   onChange={(e) => handleAttendeeChange(idx, e.target.value)}
                   className={`${styles.input} ${
@@ -486,7 +579,13 @@ export function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting || !activeTier || !selectedTierOpen || eventEnded}
+            disabled={
+              submitting ||
+              !activeTier ||
+              !selectedTierOpen ||
+              eventEnded ||
+              !hasEligibleTier
+            }
             className={styles.primaryBtn}
           >
             {submitting ? 'Creating Order…' : 'Create Pending Order'}

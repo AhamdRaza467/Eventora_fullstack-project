@@ -6,6 +6,8 @@ export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 export interface AuthContextValue {
   status: AuthStatus;
   user: UserSummary | null;
+  previousUserEmail: string | null;
+  suppressNextFromCapture: boolean;
   authNotice: AuthNotice | null;
   isLoggingOut: boolean;
   login: (payload: LoginPayload) => Promise<UserSummary>;
@@ -13,6 +15,7 @@ export interface AuthContextValue {
   refreshUser: () => Promise<UserSummary | null>;
   setAuthNotice: (notice: AuthNotice | null) => void;
   clearAuthNotice: () => void;
+  consumeSuppressNextFromCapture: () => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { parseApiError } from '../../api/api-errors';
+import { formatNotificationType } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import {
   fetchNotifications,
@@ -115,7 +116,9 @@ export function NotificationsPage() {
                         aria-label="Unread notification"
                       />
                     ) : null}
-                    <span className={styles.typeBadge}>{item.type}</span>
+                    <span className={styles.typeBadge}>
+                      {formatNotificationType(item.type)}
+                    </span>
                     <span className={styles.timestamp}>
                       {formatTimestamp(item.createdAt)} PKT
                     </span>

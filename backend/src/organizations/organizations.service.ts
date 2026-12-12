@@ -36,6 +36,17 @@ interface MemberAdminRow {
   created_at: Date;
 }
 
+interface PublicOrganizationEventRow {
+  id: string;
+  title: string;
+  category: string;
+  start_time: Date;
+  end_time: Date;
+  venue: string;
+  cover_image_url: string | null;
+  from_price_paisa: number;
+}
+
 interface PublicOrganizationRow {
   id: string;
   name: string;
@@ -319,7 +330,51 @@ export class OrganizationsService {
       );
     }
 
-    // Phase 4 (M05 events) will populate published events for this public page.
+    const offset = (page - 1) * limit;
+    const countRows = (await this.dataSource.query(
+      `SELECT count(*)::int AS total
+         FROM public.events
+        WHERE organization_id = $1 AND status = 'PUBLISHED' AND end_time >= now()`,
+      [org.id],
+    )) as Array<{ total: number }>;
+    const total = countRows[0]?.total ?? 0;
+
+    let events: Array<Record<string, unknown>> = [];
+    if (total > 0) {
+      const eventRows = (await this.dataSource.query(
+        `SELECT e.id, e.title, e.category, e.start_time, e.end_time,
+                e.venue, e.cover_image_url,
+                COALESCE(
+                  (SELECT MIN(tt.price_paisa)::int
+                     FROM public.ticket_types tt
+                    WHERE tt.event_id = e.id),
+                  0
+                ) AS from_price_paisa
+           FROM public.events e
+          WHERE e.organization_id = $1 AND e.status = 'PUBLISHED' AND e.end_time >= now()
+          ORDER BY e.start_time ASC, e.id ASC
+          LIMIT $2 OFFSET $3`,
+        [org.id, limit, offset],
+      )) as PublicOrganizationEventRow[];
+
+      const orgSummary = {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+      };
+      events = eventRows.map((ev) => ({
+        id: ev.id,
+        title: ev.title,
+        category: ev.category,
+        startTime: ev.start_time.toISOString(),
+        endTime: ev.end_time.toISOString(),
+        venue: ev.venue,
+        coverImageUrl: ev.cover_image_url,
+        fromPricePaisa: ev.from_price_paisa,
+        organization: orgSummary,
+      }));
+    }
+
     return {
       data: {
         organization: {
@@ -328,9 +383,9 @@ export class OrganizationsService {
           slug: org.slug,
           description: org.description,
         },
-        events: [],
+        events,
       },
-      meta: { page, limit, total: 0 },
+      meta: { page, limit, total },
     };
   }
 
@@ -443,10 +498,11 @@ export class OrganizationsService {
     const limitOffset = status ? 'LIMIT $2 OFFSET $3' : 'LIMIT $1 OFFSET $2';
 
     const rows = (await this.dataSource.query(
-      `SELECT id, name, slug, status, created_at
-         FROM public.organizations
+      `SELECT o.id, o.name, o.slug, o.status, o.created_at,
+              (SELECT count(*)::int FROM public.events e WHERE e.organization_id = o.id) AS events_count
+         FROM public.organizations o
         ${whereClause}
-        ORDER BY created_at DESC, id DESC
+        ORDER BY o.created_at DESC, o.id DESC
         ${limitOffset}`,
       listParams,
     )) as Array<{
@@ -455,16 +511,16 @@ export class OrganizationsService {
       slug: string;
       status: OrganizationStatus;
       created_at: Date;
+      events_count?: number;
     }>;
 
-    // Phase 4 (M05 events) will replace eventsCount=0 with actual event counts.
     return {
       items: rows.map((row) => ({
         id: row.id,
         name: row.name,
         slug: row.slug,
         status: row.status,
-        eventsCount: 0,
+        eventsCount: row.events_count ?? 0,
         createdAt: row.created_at.toISOString(),
       })),
       meta: { page, limit, total },
@@ -495,12 +551,16 @@ export class OrganizationsService {
 
     const updated = rows[0];
     if (updated) {
+      const eventCountRows = (await this.dataSource.query(
+        `SELECT count(*)::int AS total FROM public.events WHERE organization_id = $1`,
+        [updated.id],
+      )) as Array<{ total: number }>;
       return {
         id: updated.id,
         name: updated.name,
         slug: updated.slug,
         status: updated.status,
-        eventsCount: 0,
+        eventsCount: eventCountRows[0]?.total ?? 0,
         createdAt: updated.created_at.toISOString(),
       };
     }

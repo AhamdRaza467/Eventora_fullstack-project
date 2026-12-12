@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth-context';
+import { resolvePostLoginPath } from '../auth-redirect.utils';
 import styles from './Auth.module.css';
 
 function SessionLoadingState() {
@@ -7,10 +8,10 @@ function SessionLoadingState() {
     <div className={styles.authViewport}>
       <div className={styles.authContainer}>
         <div className={styles.card} role="status" aria-live="polite">
-          <span className={styles.kicker}>SESSION CHECK</span>
-          <h1 className={styles.cardTitle}>Restoring your session…</h1>
+          <span className={styles.kicker}>EVENTORA ACCOUNT</span>
+          <h1 className={styles.cardTitle}>Loading your account…</h1>
           <p className={styles.cardSubtitle}>
-            Verifying your Eventora credentials securely.
+            Please wait while we verify your sign-in status.
           </p>
         </div>
       </div>
@@ -19,7 +20,8 @@ function SessionLoadingState() {
 }
 
 export function ProtectedRoute() {
-  const { status } = useAuth();
+  const { status, authNotice, isLoggingOut, suppressNextFromCapture } =
+    useAuth();
   const location = useLocation();
 
   if (status === 'loading') {
@@ -27,14 +29,31 @@ export function ProtectedRoute() {
   }
 
   if (status !== 'authenticated') {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    const skipFrom =
+      suppressNextFromCapture ||
+      isLoggingOut ||
+      authNotice?.kind === 'logged_out' ||
+      authNotice?.kind === 'account_restricted';
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={skipFrom ? null : { from: location }}
+      />
+    );
   }
 
   return <Outlet />;
 }
 
 export function GuestOnlyRoute() {
-  const { status } = useAuth();
+  const {
+    status,
+    user,
+    previousUserEmail,
+    authNotice,
+    suppressNextFromCapture,
+  } = useAuth();
   const location = useLocation();
 
   if (status === 'loading') {
@@ -42,12 +61,14 @@ export function GuestOnlyRoute() {
   }
 
   if (status === 'authenticated') {
-    const state = location.state as { from?: { pathname?: string } } | null;
-    const nextPath =
-      state?.from?.pathname && state.from.pathname.startsWith('/')
-        ? state.from.pathname
-        : '/account';
-    return <Navigate to={nextPath} replace />;
+    const nextPath = resolvePostLoginPath({
+      state: location.state,
+      nextUserEmail: user?.email,
+      previousUserEmail,
+      authNotice,
+      skipProtectedFrom: suppressNextFromCapture,
+    });
+    return <Navigate to={nextPath} replace state={null} />;
   }
 
   return <Outlet />;

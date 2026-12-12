@@ -28,7 +28,9 @@
     "migration:run:test": "npm run build && node --env-file=.env.test ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "migration:revert:test": "npm run build && node --env-file=.env.test ./node_modules/typeorm/cli.js migration:revert -d dist/database/data-source.js",
     "migration:show:test": "npm run build && node --env-file=.env.test ./node_modules/typeorm/cli.js migration:show -d dist/database/data-source.js",
-    "db:check": "node scripts/check-db.mjs"
+    "db:check": "node scripts/check-db.mjs",
+    "seed:admin": "node --env-file-if-exists=.env scripts/seed-super-admin.mjs",
+    "seed:demo": "npm run build && node --env-file-if-exists=.env scripts/seed-demo.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

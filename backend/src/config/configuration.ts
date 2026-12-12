@@ -19,6 +19,9 @@ export interface AppConfiguration {
     jazzcashPassword: string;
     jazzcashIntegritySalt: string;
     jazzcashReturnUrl: string;
+    jazzcashCheckoutUrl: string;
+    jazzcashInquiryUrl: string;
+    jazzcashVersion: string;
     ingressThrottleLimit: number;
   };
   mail: {
@@ -55,6 +58,13 @@ export default (): AppConfiguration => ({
     jazzcashPassword: process.env.JAZZCASH_PASSWORD ?? '',
     jazzcashIntegritySalt: process.env.JAZZCASH_INTEGRITY_SALT ?? '',
     jazzcashReturnUrl: process.env.JAZZCASH_RETURN_URL ?? '',
+    jazzcashCheckoutUrl:
+      process.env.JAZZCASH_CHECKOUT_URL?.trim() ||
+      'https://sandbox.jazzcash.com.pk/CustomerPortal/transactionizer/DoTransaction',
+    jazzcashInquiryUrl:
+      process.env.JAZZCASH_INQUIRY_URL?.trim() ||
+      'https://sandbox.jazzcash.com.pk/ApplicationAPI/API/PaymentInquiry/Inquire',
+    jazzcashVersion: process.env.JAZZCASH_VERSION?.trim() || '1.1',
     ingressThrottleLimit: Number.parseInt(
       process.env.PROVIDER_INGRESS_THROTTLE_LIMIT ?? '60',
       10,

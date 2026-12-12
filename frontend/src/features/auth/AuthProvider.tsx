@@ -25,23 +25,36 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<UserSummary | null>(null);
+  const [previousUserEmail, setPreviousUserEmail] = useState<string | null>(
+    null,
+  );
+  const [suppressNextFromCapture, setSuppressNextFromCapture] = useState(false);
   const [authNotice, setAuthNotice] = useState<AuthNotice | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const statusRef = useRef<AuthStatus>(status);
+  const userEmailRef = useRef<string | null>(null);
 
   useEffect(() => {
     statusRef.current = status;
   }, [status]);
 
   useEffect(() => {
+    userEmailRef.current = user?.email ?? null;
+  }, [user]);
+
+  useEffect(() => {
     setAuthFailureHandler(() => {
       const wasAuthenticated = statusRef.current === 'authenticated';
+      const expiredEmail = userEmailRef.current;
       setAccessToken(null);
       setUser(null);
       setStatus('unauthenticated');
       queryClient.removeQueries({ queryKey: ['auth'] });
       if (wasAuthenticated) {
+        if (expiredEmail) {
+          setPreviousUserEmail(expiredEmail);
+        }
         setAuthNotice({
           kind: 'session_expired',
           title: 'Session Expired',
@@ -77,6 +90,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           return;
         }
         setUser(currentUser);
+        setPreviousUserEmail(null);
         setStatus('authenticated');
       } catch (error) {
         if (!active) {
@@ -109,6 +123,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const response = await loginUser(payload);
       setAccessToken(response.accessToken);
       setUser(response.user);
+      setPreviousUserEmail(null);
+      setSuppressNextFromCapture(false);
       setStatus('authenticated');
       setAuthNotice(null);
       queryClient.setQueryData(['auth', 'me'], response.user);
@@ -126,6 +142,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     } finally {
       setAccessToken(null);
       setUser(null);
+      setPreviousUserEmail(null);
+      setSuppressNextFromCapture(true);
       setStatus('unauthenticated');
       queryClient.clear();
       setAuthNotice({
@@ -153,10 +171,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setAuthNotice(null);
   }, []);
 
+  const consumeSuppressNextFromCapture = useCallback(() => {
+    setSuppressNextFromCapture(false);
+  }, []);
+
   const value = useMemo(
     () => ({
       status,
       user,
+      previousUserEmail,
+      suppressNextFromCapture,
       authNotice,
       isLoggingOut,
       login,
@@ -164,16 +188,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
       refreshUser,
       setAuthNotice,
       clearAuthNotice,
+      consumeSuppressNextFromCapture,
     }),
     [
       status,
       user,
+      previousUserEmail,
+      suppressNextFromCapture,
       authNotice,
       isLoggingOut,
       login,
       logout,
       refreshUser,
       clearAuthNotice,
+      consumeSuppressNextFromCapture,
     ],
   );
 

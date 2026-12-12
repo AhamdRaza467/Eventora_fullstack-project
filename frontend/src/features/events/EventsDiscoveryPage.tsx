@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import { discoverPublicEvents } from './events.api';
@@ -12,13 +13,19 @@ import styles from './Events.module.css';
 import type { EventCategory } from './events.types';
 import { PublicEventCard } from './PublicEventCard';
 
+function parseCategoryParam(value: string | null): EventCategory | '' {
+  if (value && (EVENT_CATEGORIES as string[]).includes(value)) {
+    return value as EventCategory;
+  }
+  return '';
+}
+
 export function EventsDiscoveryPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchInput, setSearchInput] = useState('');
   const [fromInput, setFromInput] = useState('');
   const [toInput, setToInput] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<
-    EventCategory | ''
-  >('');
+  const selectedCategory = parseCategoryParam(searchParams.get('category'));
   const [appliedSearch, setAppliedSearch] = useState('');
   const [appliedFrom, setAppliedFrom] = useState('');
   const [appliedTo, setAppliedTo] = useState('');
@@ -76,7 +83,11 @@ export function EventsDiscoveryPage() {
     setAppliedSearch('');
     setAppliedFrom('');
     setAppliedTo('');
-    setSelectedCategory('');
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('category');
+      return next;
+    });
     setFilterError(null);
     setPage(1);
   }
@@ -109,7 +120,11 @@ export function EventsDiscoveryPage() {
           <button
             type="button"
             onClick={() => {
-              setSelectedCategory('');
+              setSearchParams((prev) => {
+                const next = new URLSearchParams(prev);
+                next.delete('category');
+                return next;
+              });
               setPage(1);
             }}
             className={`${styles.categoryChip} ${
@@ -123,7 +138,11 @@ export function EventsDiscoveryPage() {
               key={category}
               type="button"
               onClick={() => {
-                setSelectedCategory(category);
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set('category', category);
+                  return next;
+                });
                 setPage(1);
               }}
               className={`${styles.categoryChip} ${
@@ -187,7 +206,7 @@ export function EventsDiscoveryPage() {
                 onClick={handleResetFilters}
                 className={styles.secondaryBtn}
               >
-                Clear
+                Reset
               </button>
             ) : null}
           </div>

@@ -286,6 +286,24 @@ function EventManageEditor({
         </div>
 
         <div className={styles.headerActions}>
+          <Link
+            to={`/organizations/${organizationId}/events/${event.id}/orders`}
+            className={styles.secondaryBtn}
+          >
+            Event Orders
+          </Link>
+          <Link
+            to={`/organizations/${organizationId}/events/${event.id}/scanners`}
+            className={styles.secondaryBtn}
+          >
+            Scanners
+          </Link>
+          <Link
+            to={`/organizations/${organizationId}/events/${event.id}/reports`}
+            className={styles.secondaryBtn}
+          >
+            Reports &amp; Buyers
+          </Link>
           {isPublished ? (
             <Link to={`/events/${event.id}`} className={styles.secondaryBtn}>
               View Public Page

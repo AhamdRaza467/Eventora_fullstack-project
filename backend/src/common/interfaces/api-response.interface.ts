@@ -4,9 +4,16 @@ export interface PaginationMeta {
   total: number;
 }
 
+export interface CursorMeta {
+  limit: number;
+  hasMore: boolean;
+}
+
+export type ResponseMeta = PaginationMeta | CursorMeta;
+
 export interface ApiSuccessEnvelope<T> {
   data: T;
-  meta?: PaginationMeta;
+  meta?: ResponseMeta;
 }
 
 export interface ApiErrorEnvelope {
@@ -17,7 +24,7 @@ export interface ApiErrorEnvelope {
 }
 
 export function ok<T>(data: T): ApiSuccessEnvelope<T>;
-export function ok<T>(data: T, meta: PaginationMeta): ApiSuccessEnvelope<T>;
-export function ok<T>(data: T, meta?: PaginationMeta): ApiSuccessEnvelope<T> {
+export function ok<T>(data: T, meta: ResponseMeta): ApiSuccessEnvelope<T>;
+export function ok<T>(data: T, meta?: ResponseMeta): ApiSuccessEnvelope<T> {
   return meta ? { data, meta } : { data };
 }

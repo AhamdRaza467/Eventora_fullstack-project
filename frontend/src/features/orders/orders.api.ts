@@ -65,6 +65,35 @@ export async function startOrderPayment(
   return response.data.data;
 }
 
+export function performPaymentRedirect(
+  redirect: PayOrderResponse['redirect'],
+  navigate: (to: string) => void,
+): void {
+  if (redirect.method === 'GET') {
+    const query = new URLSearchParams(redirect.fields).toString();
+    const destination = query ? `${redirect.url}?${query}` : redirect.url;
+    if (/^https?:\/\//i.test(destination)) {
+      window.location.assign(destination);
+      return;
+    }
+    navigate(destination);
+    return;
+  }
+
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = redirect.url;
+  for (const [key, value] of Object.entries(redirect.fields)) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = key;
+    input.value = value;
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+}
+
 export async function submitMockPaymentCallback(payload: {
   merchantRef: string;
   outcome: 'SUCCESSFUL' | 'PENDING' | 'FAILED' | 'EXPIRED';

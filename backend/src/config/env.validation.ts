@@ -158,6 +158,33 @@ export function validateEnvironment(
     throw new Error(`Invalid PAYMENT_PROVIDER: ${paymentProvider}`);
   }
 
+  for (const urlKey of [
+    'JAZZCASH_CHECKOUT_URL',
+    'JAZZCASH_INQUIRY_URL',
+    'JAZZCASH_RETURN_URL',
+  ] as const) {
+    const rawUrl = readString(config[urlKey]).trim();
+    if (!rawUrl) continue;
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      throw new Error(`Invalid ${urlKey}: must be a valid URL`);
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error(`Invalid ${urlKey}: protocol must be http or https`);
+    }
+  }
+
+  if (nodeEnv === 'production' && paymentProvider === 'jazzcash') {
+    assertNonEmptyString(config, 'JAZZCASH_MERCHANT_ID');
+    assertNonEmptyString(config, 'JAZZCASH_PASSWORD');
+    assertNonEmptyString(config, 'JAZZCASH_INTEGRITY_SALT');
+    assertNonEmptyString(config, 'JAZZCASH_RETURN_URL');
+    assertNonEmptyString(config, 'JAZZCASH_CHECKOUT_URL');
+    assertNonEmptyString(config, 'JAZZCASH_INQUIRY_URL');
+  }
+
   const databaseUrl = assertNonEmptyString(config, 'DATABASE_URL');
   validateDatabaseUrl(databaseUrl, 'DATABASE_URL');
 

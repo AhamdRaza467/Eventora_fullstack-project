@@ -166,4 +166,37 @@ describe('validateEnvironment', () => {
       validateEnvironment(createValidEnv({ PAYMENT_PROVIDER: 'stripe' })),
     ).toThrow(/PAYMENT_PROVIDER/);
   });
+
+  it('requires JazzCash credentials and valid URLs when PAYMENT_PROVIDER=jazzcash in production', () => {
+    expect(() =>
+      validateEnvironment(
+        createValidEnv({
+          NODE_ENV: 'production',
+          PAYMENT_PROVIDER: 'jazzcash',
+        }),
+      ),
+    ).toThrow(/JAZZCASH_MERCHANT_ID/);
+
+    expect(() =>
+      validateEnvironment(
+        createValidEnv({
+          JAZZCASH_CHECKOUT_URL: 'ftp://invalid.jazzcash.test',
+        }),
+      ),
+    ).toThrow(/JAZZCASH_CHECKOUT_URL/);
+
+    const validProdJazzCash = createValidEnv({
+      NODE_ENV: 'production',
+      PAYMENT_PROVIDER: 'jazzcash',
+      JAZZCASH_MERCHANT_ID: 'MC_PROD_01',
+      JAZZCASH_PASSWORD: 'prod-gateway-password',
+      JAZZCASH_INTEGRITY_SALT: 'prod-integrity-salt-secret',
+      JAZZCASH_RETURN_URL: 'https://api.eventora.pk/api/v1/payments/jazzcash/return',
+      JAZZCASH_CHECKOUT_URL:
+        'https://payments.jazzcash.com.pk/CustomerPortal/transactionizer/DoTransaction',
+      JAZZCASH_INQUIRY_URL:
+        'https://payments.jazzcash.com.pk/ApplicationAPI/API/PaymentInquiry/Inquire',
+    });
+    expect(validateEnvironment(validProdJazzCash)).toBe(validProdJazzCash);
+  });
 });

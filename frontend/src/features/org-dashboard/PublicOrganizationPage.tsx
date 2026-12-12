@@ -64,6 +64,12 @@ export function PublicOrganizationPage() {
             </p>
           ) : null}
         </div>
+        <Link
+          to={`/support?organizationId=${org.id}&title=${encodeURIComponent(org.name)}`}
+          className={styles.secondaryBtn}
+        >
+          Contact Organizer
+        </Link>
       </div>
 
       <div className={styles.card}>

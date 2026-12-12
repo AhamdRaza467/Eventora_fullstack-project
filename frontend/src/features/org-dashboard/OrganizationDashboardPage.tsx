@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
+import {
+  formatOrganizationRole,
+  formatOrganizationStatus,
+} from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
+import { formatPricePkr } from '../events/events.formatters';
+import { fetchOrganizationStats } from './org-reports.api';
 import {
   addOrganizationAdmin,
   fetchMyOrganizations,
@@ -50,6 +56,13 @@ export function OrganizationDashboardPage() {
     queryKey: ['organizations', 'members', organizationId, membersPage, 20],
     queryFn: () => fetchOrganizationMembers(organizationId, membersPage, 20),
     enabled: Boolean(organizationId) && orgQuery.isSuccess,
+  });
+
+  const statsQuery = useQuery({
+    queryKey: ['organizations', 'stats', organizationId],
+    queryFn: () => fetchOrganizationStats(organizationId),
+    enabled: Boolean(organizationId) && orgQuery.isSuccess,
+    retry: false,
   });
 
   const {
@@ -151,36 +164,22 @@ export function OrganizationDashboardPage() {
                   : styles.badgeSuspended
               }
             >
-              {org.status}
+              {formatOrganizationStatus(org.status)}
             </span>
-            <span className={styles.badgeRole}>{org.role}</span>
+            <span className={styles.badgeRole}>
+              {formatOrganizationRole(org.role)}
+            </span>
           </div>
           <p className={styles.slugText}>/o/{org.slug}</p>
         </div>
 
-        <div className={styles.headerActions}>
-          {myOrgs.length > 1 ? (
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span className={styles.labelText}>Switch:</span>
-              <select
-                aria-label="Switch organization workspace"
-                className={styles.select}
-                value={org.id}
-                onChange={(e) => {
-                  setMembersPage(1);
-                  setAddFeedback(null);
-                  navigate(`/organizations/${e.target.value}`);
-                }}
-              >
-                {myOrgs.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+        <Link to={`/o/${org.slug}`} className={styles.secondaryBtn}>
+          View Public Page
+        </Link>
+      </div>
 
+      <nav className={styles.workspaceToolbar} aria-label="Organization workspace actions">
+        <div className={styles.workspaceActions}>
           <Link
             to={`/organizations/${org.id}/events`}
             className={styles.primaryBtn}
@@ -195,11 +194,42 @@ export function OrganizationDashboardPage() {
               + Create Event
             </Link>
           ) : null}
-          <Link to={`/o/${org.slug}`} className={styles.secondaryBtn}>
-            View Public Page
+          <Link
+            to={`/organizations/${org.id}/orders/needs-review`}
+            className={styles.secondaryBtn}
+          >
+            Needs-Review Orders
+          </Link>
+          <Link
+            to={`/organizations/${org.id}/support`}
+            className={styles.secondaryBtn}
+          >
+            Support Inbox
           </Link>
         </div>
-      </div>
+
+        {myOrgs.length > 1 ? (
+          <label className={styles.workspaceSwitch}>
+            <span className={styles.labelText}>Workspace:</span>
+            <select
+              aria-label="Switch organization workspace"
+              className={styles.select}
+              value={org.id}
+              onChange={(e) => {
+                setMembersPage(1);
+                setAddFeedback(null);
+                navigate(`/organizations/${e.target.value}`);
+              }}
+            >
+              {myOrgs.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </nav>
 
       {org.status === 'SUSPENDED' ? (
         <AuthBanner
@@ -219,6 +249,56 @@ export function OrganizationDashboardPage() {
             Created {formatDate(org.createdAt)}
           </span>
         </div>
+      </div>
+
+      <div className={styles.card}>
+        <div>
+          <h2 className={styles.sectionTitle}>Sales &amp; Attendance Statistics</h2>
+          <p className={styles.helperText}>
+            Aggregated across all events owned by {org.name}.
+          </p>
+        </div>
+        {statsQuery.isError ? (
+          <AuthBanner
+            tone="error"
+            message={parseApiError(statsQuery.error).message}
+          />
+        ) : statsQuery.data ? (
+          <div className={styles.statGrid}>
+            <div className={styles.statCell}>
+              <div className={styles.helperText}>Events</div>
+              <strong style={{ fontSize: '1.15rem' }}>
+                {statsQuery.data.eventsCount}
+              </strong>
+            </div>
+            <div className={styles.statCell}>
+              <div className={styles.helperText}>Paid Revenue</div>
+              <strong style={{ fontSize: '1.15rem' }}>
+                {formatPricePkr(statsQuery.data.revenuePaisa)}
+              </strong>
+            </div>
+            <div className={styles.statCell}>
+              <div className={styles.helperText}>Tickets Sold</div>
+              <strong style={{ fontSize: '1.15rem' }}>
+                {statsQuery.data.ticketsSold}
+              </strong>
+            </div>
+            <div className={styles.statCell}>
+              <div className={styles.helperText}>Checked In / Valid</div>
+              <strong style={{ fontSize: '1.15rem' }}>
+                {statsQuery.data.checkedIn} / {statsQuery.data.validTickets}
+              </strong>
+            </div>
+            <div className={styles.statCell}>
+              <div className={styles.helperText}>Attendance Rate</div>
+              <strong style={{ fontSize: '1.15rem' }}>
+                {statsQuery.data.attendanceRate.toFixed(2)}%
+              </strong>
+            </div>
+          </div>
+        ) : (
+          <p className={styles.descText}>Loading organization statistics…</p>
+        )}
       </div>
 
       <div className={styles.twoCol}>
@@ -261,7 +341,9 @@ export function OrganizationDashboardPage() {
                       <td>{member.user.name}</td>
                       <td className={styles.mono}>{member.user.email}</td>
                       <td>
-                        <span className={styles.badgeRole}>{member.role}</span>
+                        <span className={styles.badgeRole}>
+                          {formatOrganizationRole(member.role)}
+                        </span>
                       </td>
                       <td className={styles.mono}>
                         {formatDate(member.createdAt)}

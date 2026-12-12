@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { AdminOrganizationsPage } from '../features/admin/AdminOrganizationsPage';
 import {
@@ -13,6 +13,10 @@ import { RegisterPage } from '../features/auth/pages/RegisterPage';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage';
 import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage';
 import { CheckoutPage } from '../features/checkout/CheckoutPage';
+import { MockPaymentPage } from '../features/checkout/MockPaymentPage';
+import { EventScannersPage } from '../features/checkin/EventScannersPage';
+import { ScannerEventScanPage } from '../features/checkin/ScannerEventScanPage';
+import { ScannerEventsPage } from '../features/checkin/ScannerEventsPage';
 import { CreateEventPage } from '../features/events/CreateEventPage';
 import { EventsDiscoveryPage } from '../features/events/EventsDiscoveryPage';
 import { OrgEventManagePage } from '../features/events/OrgEventManagePage';
@@ -22,10 +26,19 @@ import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { MyOrdersPage } from '../features/orders/MyOrdersPage';
 import { OrderDetailPage } from '../features/orders/OrderDetailPage';
 import { CreateOrganizationPage } from '../features/org-dashboard/CreateOrganizationPage';
+import { OrgEventOrdersPage } from '../features/org-dashboard/OrgEventOrdersPage';
+import { OrgEventReportsPage } from '../features/org-dashboard/OrgEventReportsPage';
+import { OrgNeedsReviewPage } from '../features/org-dashboard/OrgNeedsReviewPage';
 import { OrganizationDashboardPage } from '../features/org-dashboard/OrganizationDashboardPage';
 import { OrganizationsPage } from '../features/org-dashboard/OrganizationsPage';
 import { PublicOrganizationPage } from '../features/org-dashboard/PublicOrganizationPage';
+import { MySupportPage } from '../features/support/MySupportPage';
+import { OrgSupportInboxPage } from '../features/support/OrgSupportInboxPage';
+import { SupportConversationPage } from '../features/support/SupportConversationPage';
+import { MyTicketsPage } from '../features/tickets/MyTicketsPage';
+import { TicketDetailPage } from '../features/tickets/TicketDetailPage';
 import { HomePage } from './HomePage';
+import { NotFoundPage } from './NotFoundPage';
 
 export function AppRouter() {
   return (
@@ -133,10 +146,66 @@ export function AppRouter() {
             }
           />
           <Route
+            path="/organizations/:organizationId/events/:eventId/orders"
+            element={
+              <Layout>
+                <OrgEventOrdersPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/:organizationId/events/:eventId/scanners"
+            element={
+              <Layout>
+                <EventScannersPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/:organizationId/events/:eventId/reports"
+            element={
+              <Layout>
+                <OrgEventReportsPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/:organizationId/orders/needs-review"
+            element={
+              <Layout>
+                <OrgNeedsReviewPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/:organizationId/support"
+            element={
+              <Layout>
+                <OrgSupportInboxPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/organizations/:organizationId/support/:conversationId"
+            element={
+              <Layout>
+                <SupportConversationPage />
+              </Layout>
+            }
+          />
+          <Route
             path="/events/:eventId/checkout"
             element={
               <Layout>
                 <CheckoutPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/mock-pay"
+            element={
+              <Layout>
+                <MockPaymentPage />
               </Layout>
             }
           />
@@ -157,10 +226,58 @@ export function AppRouter() {
             }
           />
           <Route
+            path="/tickets"
+            element={
+              <Layout>
+                <MyTicketsPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/tickets/:ticketId"
+            element={
+              <Layout>
+                <TicketDetailPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/scanner"
+            element={
+              <Layout>
+                <ScannerEventsPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/scanner/:eventId"
+            element={
+              <Layout>
+                <ScannerEventScanPage />
+              </Layout>
+            }
+          />
+          <Route
             path="/notifications"
             element={
               <Layout>
                 <NotificationsPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/support"
+            element={
+              <Layout>
+                <MySupportPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/support/:conversationId"
+            element={
+              <Layout>
+                <SupportConversationPage />
               </Layout>
             }
           />
@@ -177,7 +294,14 @@ export function AppRouter() {
           />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="*"
+          element={
+            <Layout>
+              <NotFoundPage />
+            </Layout>
+          }
+        />
       </Routes>
     </BrowserRouter>
   );

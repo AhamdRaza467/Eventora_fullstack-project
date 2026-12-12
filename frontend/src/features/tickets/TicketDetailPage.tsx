@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
+import { formatTicketStatus } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import {
   formatEventDateRange,
@@ -68,7 +69,7 @@ export function TicketDetailPage() {
                     : styles.badgeExpired
               }
             >
-              {ticket.status}
+              {formatTicketStatus(ticket.status)}
             </span>
           </div>
 
@@ -119,6 +120,12 @@ export function TicketDetailPage() {
               className={styles.secondaryBtn}
             >
               View Order Details
+            </Link>
+            <Link
+              to={`/support?orderId=${ticket.orderId}&title=${encodeURIComponent(ticket.eventTitle)}`}
+              className={styles.secondaryBtn}
+            >
+              Contact Organizer
             </Link>
             {ticket.eventStatus === 'PUBLISHED' ? (
               <Link
