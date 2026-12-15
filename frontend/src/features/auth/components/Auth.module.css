@@ -404,3 +404,325 @@
     font-size: 1.125rem;
   }
 }
+
+/* Afterhours is opt-in through AuthShell; shared banners and route guards keep
+   their existing styles outside this root. */
+.afterhoursAuth {
+  --bg: var(--ah-paper);
+  --surface: var(--ah-panel);
+  --surface-warm: #f8f7fc;
+  --on-bg: var(--ah-ink);
+  --on-surface: var(--ah-ink);
+  --on-surface-variant: var(--ah-muted);
+  --outline: #746b84;
+  --outline-variant: var(--ah-line);
+  --primary: var(--ah-violet);
+  --primary-hover: var(--ah-violet-hover);
+  --on-primary: #fff;
+  --font-headline: var(--ah-heading);
+  --info-container: #f0ebff;
+  --info: var(--ah-violet);
+  --on-info-container: #3e286f;
+  min-height: 100dvh;
+  padding: 2rem clamp(1rem, 4vw, 4rem) 1.5rem;
+  color: var(--ah-ink);
+  font-family: var(--ah-body);
+}
+
+.afterhoursAuth .authContainer {
+  max-width: 66rem;
+  gap: 2.25rem;
+}
+
+.afterhoursAuth .brandHeader {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 1rem;
+  text-align: left;
+}
+
+.afterhoursAuth .brandLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--ah-heading);
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  text-transform: lowercase;
+}
+
+.brandMark {
+  color: var(--ah-violet);
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.exploreLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  color: var(--ah-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.exploreLink:hover {
+  color: var(--ah-violet);
+}
+
+.authLayout {
+  display: grid;
+  grid-template-columns: 0.95fr 1fr;
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+}
+
+.brandPanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  min-height: 35rem;
+  padding: clamp(2rem, 4vw, 3.5rem);
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: var(--ah-stage);
+  color: #fff;
+}
+
+.panelEyebrow {
+  color: var(--ah-stage-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.6;
+}
+
+.panelTitle {
+  font-family: var(--ah-heading);
+  font-size: clamp(2.75rem, 4.5vw, 4rem);
+  font-weight: 600;
+  letter-spacing: -0.065em;
+  line-height: 1.04;
+}
+
+.panelTitle span {
+  color: var(--ah-citron);
+}
+
+.panelDescription {
+  max-width: 17rem;
+  color: var(--ah-stage-muted);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+
+.panelMark {
+  margin-top: 1.5rem;
+  color: var(--ah-citron);
+  font-size: 4rem;
+  line-height: 1;
+}
+
+.formColumn {
+  min-width: 0;
+}
+
+.afterhoursAuth .brandTagline {
+  margin-bottom: 1rem;
+  padding-inline: 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.afterhoursAuth .card {
+  gap: 1.5rem;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  border-radius: 1.25rem;
+  box-shadow: 0 8px 30px rgb(37 23 62 / 4%);
+}
+
+.afterhoursAuth .cardHeader {
+  gap: 0.65rem;
+}
+
+.afterhoursAuth .cardTitle {
+  font-family: var(--ah-heading);
+  font-size: clamp(1.65rem, 2.5vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+}
+
+.afterhoursAuth .cardSubtitle {
+  line-height: 1.65;
+}
+
+.afterhoursAuth .kicker {
+  font-family: var(--ah-body);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+}
+
+.afterhoursAuth .form {
+  gap: 1.25rem;
+}
+.afterhoursAuth .field {
+  gap: 0.5rem;
+}
+.afterhoursAuth .labelRow {
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+.afterhoursAuth .labelText {
+  font-size: 0.875rem;
+}
+.afterhoursAuth .optionalHint {
+  color: var(--ah-muted);
+}
+
+.afterhoursAuth .input,
+.afterhoursAuth .otpCell {
+  min-height: 52px;
+  border-radius: 0.625rem;
+  background: var(--ah-panel);
+  font-family: var(--ah-body);
+  font-size: 1rem;
+}
+
+.afterhoursAuth .input {
+  padding: 0.75rem 0.875rem;
+}
+.afterhoursAuth .inputWithAction {
+  padding-right: 3.5rem;
+}
+.afterhoursAuth .input::placeholder {
+  color: var(--ah-muted);
+  opacity: 1;
+}
+.afterhoursAuth .otpCell {
+  border-color: var(--ah-line);
+  font-size: 1.25rem;
+}
+.afterhoursAuth .otpCellInvalid {
+  border-color: var(--error);
+}
+
+.afterhoursAuth .input:focus,
+.afterhoursAuth .otpCell:focus {
+  border-color: var(--ah-violet);
+  background: var(--ah-panel);
+  box-shadow: none;
+  outline: 2px solid var(--ah-focus);
+  outline-offset: 2px;
+}
+
+.afterhoursAuth :is(a, button):focus-visible {
+  outline: 2px solid var(--ah-focus);
+  outline-offset: 4px;
+  border-radius: 0.25rem;
+}
+
+.afterhoursAuth .eyeButton {
+  right: 0.25rem;
+  width: 44px;
+  height: 44px;
+  color: var(--ah-muted);
+  border-radius: 0.5rem;
+}
+
+.afterhoursAuth .helperText,
+.afterhoursAuth .fieldError {
+  line-height: 1.55;
+}
+
+.afterhoursAuth
+  :is(.cardSubtitle, .helperText, .fieldError, .bannerBody, .cardFooter) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.afterhoursAuth .primaryButton {
+  min-height: 52px;
+  border-radius: 999px;
+  font-family: var(--ah-body);
+  font-size: 0.9375rem;
+}
+
+.afterhoursAuth .secondaryButton {
+  border-radius: 999px;
+}
+.afterhoursAuth .inlineLink {
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.afterhoursAuth .cardFooter {
+  line-height: 1.8;
+}
+.afterhoursAuth .resendRow {
+  gap: 0.75rem;
+  line-height: 1.6;
+}
+.afterhoursAuth .banner {
+  border-radius: 0.75rem;
+}
+.afterhoursAuth .bannerText {
+  line-height: 1.6;
+}
+.afterhoursAuth .authFooter {
+  margin-top: 2.5rem;
+  line-height: 1.6;
+}
+
+.afterhoursAuth :is(.input, .otpCell):disabled {
+  background: #efedf4;
+}
+.afterhoursAuth :is(button, input):disabled {
+  cursor: not-allowed;
+}
+.afterhoursAuth .eyeButton:disabled {
+  opacity: 0.45;
+  background: transparent;
+}
+.afterhoursAuth .inputInvalid:focus,
+.afterhoursAuth .otpCellInvalid:focus {
+  border-color: var(--error);
+}
+
+@media (max-width: 820px) {
+  .afterhoursAuth .authContainer {
+    max-width: 30rem;
+    gap: 1.5rem;
+  }
+  .authLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brandPanel {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .afterhoursAuth {
+    padding: 1.25rem 1rem;
+  }
+  .afterhoursAuth .brandLink {
+    font-size: 1.5rem;
+  }
+  .exploreLink {
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+  }
+  .afterhoursAuth .card {
+    padding: 1.5rem 1.25rem;
+    border-radius: 1rem;
+  }
+  .afterhoursAuth .otpGrid {
+    gap: 0.375rem;
+  }
+}

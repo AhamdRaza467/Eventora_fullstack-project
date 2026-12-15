@@ -9,7 +9,8 @@ import {
   EVENT_CATEGORY_LABELS,
   localInputValueToIso,
 } from './events.formatters';
-import styles from './Events.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './PublicDiscovery.module.css';
 import type { EventCategory } from './events.types';
 import { PublicEventCard } from './PublicEventCard';
 
@@ -100,18 +101,25 @@ export function EventsDiscoveryPage() {
   );
 
   return (
-    <section className={styles.page}>
-      <div className={styles.headerRow}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <header className={styles.discoveryHero}>
         <div>
           <span className={styles.kicker}>DISCOVER EVENTS</span>
-          <h1 className={styles.title}>Upcoming Campus &amp; Community Events</h1>
+          <h1 className={styles.title}>Explore events</h1>
           <p className={styles.subtitle}>
             Browse published events across student societies and organizers.
           </p>
         </div>
-      </div>
+        <span className={styles.heroMark} aria-hidden="true">
+          ✳
+        </span>
+      </header>
 
-      <form onSubmit={handleApplyFilters} className={styles.filterCard}>
+      <form
+        onSubmit={handleApplyFilters}
+        className={styles.filterCard}
+        aria-label="Event search filters"
+      >
         <div
           className={styles.categoryBar}
           role="group"
@@ -119,6 +127,7 @@ export function EventsDiscoveryPage() {
         >
           <button
             type="button"
+            aria-pressed={selectedCategory === ''}
             onClick={() => {
               setSearchParams((prev) => {
                 const next = new URLSearchParams(prev);
@@ -137,6 +146,7 @@ export function EventsDiscoveryPage() {
             <button
               key={category}
               type="button"
+              aria-pressed={selectedCategory === category}
               onClick={() => {
                 setSearchParams((prev) => {
                   const next = new URLSearchParams(prev);
@@ -155,7 +165,7 @@ export function EventsDiscoveryPage() {
         </div>
 
         <div className={styles.filterGrid}>
-          <div className={styles.field}>
+          <div className={`${styles.field} ${styles.searchField}`}>
             <label htmlFor="discover-q" className={styles.labelText}>
               Search by title
             </label>
@@ -177,6 +187,12 @@ export function EventsDiscoveryPage() {
             <input
               id="discover-from"
               type="datetime-local"
+              aria-describedby={
+                filterError
+                  ? 'discovery-date-help discovery-filter-error'
+                  : 'discovery-date-help'
+              }
+              aria-invalid={filterError ? 'true' : undefined}
               value={fromInput}
               onChange={(e) => setFromInput(e.target.value)}
               className={styles.input}
@@ -190,13 +206,24 @@ export function EventsDiscoveryPage() {
             <input
               id="discover-to"
               type="datetime-local"
+              aria-describedby={
+                filterError
+                  ? 'discovery-date-help discovery-filter-error'
+                  : 'discovery-date-help'
+              }
+              aria-invalid={filterError ? 'true' : undefined}
               value={toInput}
               onChange={(e) => setToInput(e.target.value)}
               className={styles.input}
             />
           </div>
+        </div>
 
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className={styles.filterFooter}>
+          <p id="discovery-date-help" className={styles.helperText}>
+            Filter dates use your device’s local time.
+          </p>
+          <div className={styles.filterActions}>
             <button type="submit" className={styles.primaryBtn}>
               Apply Filters
             </button>
@@ -212,61 +239,86 @@ export function EventsDiscoveryPage() {
           </div>
         </div>
 
-        {filterError ? <AuthBanner tone="error" message={filterError} /> : null}
+        {filterError ? (
+          <div id="discovery-filter-error" className={styles.feedback}>
+            <AuthBanner tone="error" message={filterError} />
+          </div>
+        ) : null}
       </form>
 
-      {eventsQuery.isError ? (
-        <AuthBanner
-          tone="error"
-          title="Unable to Load Events"
-          message={parseApiError(eventsQuery.error).message}
-        />
-      ) : eventsQuery.isLoading ? (
-        <div className={styles.card}>Loading published events…</div>
-      ) : events.length === 0 ? (
-        <div className={styles.card}>
-          <h2 className={styles.sectionTitle}>No Events Found</h2>
-          <p className={styles.muted}>
-            {hasFilters
-              ? 'No published events match your current search or date filters.'
-              : 'There are no upcoming published events listed right now.'}
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className={styles.eventGrid}>
-            {events.map((event) => (
-              <PublicEventCard key={event.id} event={event} />
-            ))}
-          </div>
-
-          {meta && meta.total > meta.limit ? (
-            <div className={styles.pagination}>
-              <span className={styles.muted}>
-                Showing page {meta.page} of {totalPages} ({meta.total} events)
-              </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  type="button"
-                  className={styles.secondaryBtn}
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  className={styles.secondaryBtn}
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  Next
-                </button>
-              </div>
-            </div>
+      <section
+        className={styles.results}
+        aria-label="Event results"
+        aria-busy={eventsQuery.isFetching}
+      >
+        <div className={styles.sectionHeader}>
+          <h2 className={styles.sectionTitle}>Event results</h2>
+          {!eventsQuery.isLoading && !eventsQuery.isError && meta ? (
+            <span className={styles.helperText} role="status">
+              {meta.total} {meta.total === 1 ? 'event' : 'events'}
+            </span>
           ) : null}
-        </>
-      )}
+        </div>
+        {eventsQuery.isError ? (
+          <div className={styles.feedback}>
+            <AuthBanner
+              tone="error"
+              title="Unable to Load Events"
+              message={parseApiError(eventsQuery.error).message}
+            />
+          </div>
+        ) : eventsQuery.isLoading ? (
+          <div className={`${styles.card} ${styles.stateCard}`} role="status">
+            Loading published events…
+          </div>
+        ) : events.length === 0 ? (
+          <div className={`${styles.card} ${styles.stateCard}`} role="status">
+            <span className={styles.stateMark} aria-hidden="true">
+              ✳
+            </span>
+            <h2 className={styles.sectionTitle}>No Events Found</h2>
+            <p className={styles.muted}>
+              {hasFilters
+                ? 'No published events match your current search or date filters.'
+                : 'There are no upcoming published events listed right now.'}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className={styles.eventGrid}>
+              {events.map((event) => (
+                <PublicEventCard key={event.id} event={event} />
+              ))}
+            </div>
+
+            {meta && meta.total > meta.limit ? (
+              <div className={styles.pagination}>
+                <span className={styles.muted}>
+                  Showing page {meta.page} of {totalPages} ({meta.total} events)
+                </span>
+                <div className={styles.paginationActions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </>
+        )}
+      </section>
     </section>
   );
 }

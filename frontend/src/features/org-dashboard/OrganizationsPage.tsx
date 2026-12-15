@@ -8,7 +8,9 @@ import {
 } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import { fetchMyOrganizations } from './organizations.api';
-import styles from './Organizations.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import { OrganizationLoading } from './OrganizationLoading';
+import styles from './OrganizationManagement.module.css';
 
 export function OrganizationsPage() {
   const [page, setPage] = useState(1);
@@ -24,8 +26,8 @@ export function OrganizationsPage() {
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
 
   return (
-    <section className={styles.page}>
-      <div className={styles.headerRow}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <header className={`${styles.headerRow} ${styles.pageHeading}`}>
         <div>
           <span className={styles.kicker}>ORGANIZATION WORKSPACE</span>
           <h1 className={styles.title}>My Organizations</h1>
@@ -38,7 +40,7 @@ export function OrganizationsPage() {
         <Link to="/organizations/new" className={styles.primaryBtn}>
           Create Organization
         </Link>
-      </div>
+      </header>
 
       {orgsQuery.isError ? (
         <AuthBanner
@@ -48,9 +50,12 @@ export function OrganizationsPage() {
       ) : null}
 
       {orgsQuery.isLoading ? (
-        <div className={styles.card}>Loading your organizations…</div>
+        <OrganizationLoading message="Loading your organizations…" />
       ) : items.length === 0 ? (
-        <div className={styles.card}>
+        <div className={`${styles.card} ${styles.emptyState}`}>
+          <span className={styles.stateMark} aria-hidden="true">
+            ✳
+          </span>
           <h2 className={styles.sectionTitle}>No organizations yet</h2>
           <p className={styles.descText}>
             Any active Eventora account can launch an organization and
@@ -97,10 +102,7 @@ export function OrganizationsPage() {
                 >
                   Open Workspace
                 </Link>
-                <Link
-                  to={`/o/${org.slug}`}
-                  className={styles.secondaryBtn}
-                >
+                <Link to={`/o/${org.slug}`} className={styles.secondaryBtn}>
                   Public Page
                 </Link>
               </div>
@@ -114,7 +116,7 @@ export function OrganizationsPage() {
           <span className={styles.slugText}>
             Page {meta.page} of {totalPages} ({meta.total} total)
           </span>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div className={styles.headerActions}>
             <button
               type="button"
               className={styles.secondaryBtn}

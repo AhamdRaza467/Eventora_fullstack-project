@@ -5,7 +5,8 @@ import { parseApiError } from '../../api/api-errors';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import { formatPricePkr } from '../events/events.formatters';
 import { submitMockPaymentCallback } from '../orders/orders.api';
-import styles from '../orders/Orders.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './Checkout.module.css';
 
 export function MockPaymentPage() {
   const [searchParams] = useSearchParams();
@@ -65,93 +66,95 @@ export function MockPaymentPage() {
   }
 
   return (
-    <section className={styles.page}>
-      <div style={{ maxWidth: '38rem', margin: '0 auto', width: '100%' }}>
-        <div className={styles.card}>
-          <span className={styles.kicker}>MOCK PAYMENT PROVIDER</span>
-          <h1 className={styles.title}>Hosted Payment Simulation</h1>
-          <p className={styles.muted}>
-            Simulated checkout gateway for development and automated testing.
-            Authoritative order status is confirmed server-side via signed
-            provider verification.
-          </p>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <div className={styles.mockShell}>
+        <div className={`${styles.card} ${styles.mockCard}`}>
+          <header className={styles.providerHeading}>
+            <span className={styles.kicker}>MOCK PAYMENT PROVIDER</span>
+            <h1 className={styles.title}>Hosted Payment Simulation</h1>
+            <p className={styles.muted}>
+              Simulated checkout gateway for development and automated testing.
+              Authoritative order status is confirmed server-side via signed
+              provider verification.
+            </p>
+          </header>
+          <div className={styles.providerBody}>
+            {!validParams ? (
+              <AuthBanner
+                tone="error"
+                title="Invalid Payment Session"
+                message="Required signed payment parameters are missing or malformed."
+              />
+            ) : (
+              <>
+                {errorMsg ? (
+                  <AuthBanner tone="error" message={errorMsg} />
+                ) : null}
 
-          {!validParams ? (
-            <AuthBanner
-              tone="error"
-              title="Invalid Payment Session"
-              message="Required signed payment parameters are missing or malformed."
-            />
-          ) : (
-            <>
-              {errorMsg ? <AuthBanner tone="error" message={errorMsg} /> : null}
+                <dl className={styles.dl}>
+                  <div className={styles.dlRow}>
+                    <dt className={styles.muted}>Event</dt>
+                    <dd>
+                      <strong>{eventTitle}</strong>
+                    </dd>
+                  </div>
+                  <div className={styles.dlRow}>
+                    <dt className={styles.muted}>Merchant reference</dt>
+                    <dd className={styles.mono}>{merchantRef}</dd>
+                  </div>
+                  <div className={styles.dlRow}>
+                    <dt className={styles.muted}>Amount</dt>
+                    <dd className={styles.priceValue}>
+                      {formatPricePkr(amountPaisaRaw)}
+                    </dd>
+                  </div>
+                </dl>
 
-              <dl className={styles.dl}>
-                <div className={styles.dlRow}>
-                  <dt className={styles.muted}>Event</dt>
-                  <dd>
-                    <strong>{eventTitle}</strong>
-                  </dd>
+                <div className={styles.mockActions}>
+                  <button
+                    type="button"
+                    disabled={Boolean(busyOutcome)}
+                    onClick={() => void handleOutcome('SUCCESSFUL')}
+                    className={styles.primaryBtn}
+                  >
+                    {busyOutcome === 'SUCCESSFUL'
+                      ? 'Confirming…'
+                      : 'Simulate Success'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(busyOutcome)}
+                    onClick={() => void handleOutcome('PENDING')}
+                    className={styles.secondaryBtn}
+                  >
+                    {busyOutcome === 'PENDING'
+                      ? 'Submitting…'
+                      : 'Simulate Pending'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(busyOutcome)}
+                    onClick={() => void handleOutcome('FAILED')}
+                    className={styles.secondaryBtn}
+                  >
+                    {busyOutcome === 'FAILED'
+                      ? 'Submitting…'
+                      : 'Simulate Failure'}
+                  </button>
                 </div>
-                <div className={styles.dlRow}>
-                  <dt className={styles.muted}>Merchant reference</dt>
-                  <dd className={styles.mono}>{merchantRef}</dd>
-                </div>
-                <div className={styles.dlRow}>
-                  <dt className={styles.muted}>Amount</dt>
-                  <dd className={styles.priceValue}>
-                    {formatPricePkr(amountPaisaRaw)}
-                  </dd>
-                </div>
-              </dl>
+              </>
+            )}
 
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '0.75rem',
-                  marginTop: '0.5rem',
-                }}
-              >
-                <button
-                  type="button"
-                  disabled={Boolean(busyOutcome)}
-                  onClick={() => void handleOutcome('SUCCESSFUL')}
-                  className={styles.primaryBtn}
-                >
-                  {busyOutcome === 'SUCCESSFUL'
-                    ? 'Confirming…'
-                    : 'Simulate Success'}
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(busyOutcome)}
-                  onClick={() => void handleOutcome('PENDING')}
-                  className={styles.secondaryBtn}
-                >
-                  {busyOutcome === 'PENDING' ? 'Submitting…' : 'Simulate Pending'}
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(busyOutcome)}
-                  onClick={() => void handleOutcome('FAILED')}
-                  className={styles.secondaryBtn}
-                >
-                  {busyOutcome === 'FAILED' ? 'Submitting…' : 'Simulate Failure'}
-                </button>
-              </div>
-            </>
-          )}
-
-          {orderId ? (
-            <Link to={`/orders/${orderId}`} className={styles.backLink}>
-              Return to Order Status →
-            </Link>
-          ) : (
-            <Link to="/orders" className={styles.backLink}>
-              Back to My Orders
-            </Link>
-          )}
+            {orderId ? (
+              <Link to={`/orders/${orderId}`} className={styles.backLink}>
+                Return to Order Status →
+              </Link>
+            ) : (
+              <Link to="/orders" className={styles.backLink}>
+                Back to My Orders
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </section>

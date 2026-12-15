@@ -10,7 +10,9 @@ import {
   formatEventDateTime,
   formatPricePkr,
 } from './events.formatters';
-import styles from './Events.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './PublicDiscovery.module.css';
+import { PublicEventMedia } from './PublicEventMedia';
 import type { PublicTicketType } from './events.types';
 
 function describeTicketAvailability(
@@ -48,20 +50,28 @@ export function PublicEventDetailPage() {
   });
 
   if (detailQuery.isLoading) {
-    return <div className={styles.card}>Loading event details…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <div className={`${styles.card} ${styles.stateCard}`} role="status">
+          Loading event details…
+        </div>
+      </section>
+    );
   }
 
   if (detailQuery.isError) {
     return (
-      <section className={styles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link to="/events" className={styles.backLink}>
           ← Back to Events
         </Link>
-        <AuthBanner
-          tone="error"
-          title="Event Unavailable"
-          message={parseApiError(detailQuery.error).message}
-        />
+        <div className={styles.feedback}>
+          <AuthBanner
+            tone="error"
+            title="Event Unavailable"
+            message={parseApiError(detailQuery.error).message}
+          />
+        </div>
       </section>
     );
   }
@@ -83,86 +93,76 @@ export function PublicEventDetailPage() {
     );
 
   return (
-    <section className={styles.page}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
       <Link to="/events" className={styles.backLink}>
         ← Back to Events
       </Link>
-
-      {event.coverImageUrl ? (
-        <img
-          src={event.coverImageUrl}
-          alt={event.title}
-          className={styles.heroCover}
-        />
-      ) : null}
-
-      <div className={styles.detailLayout}>
-        <div className={styles.card}>
-          <div className={styles.badgeRow}>
-            <span className={styles.badgeCategory}>
-              {EVENT_CATEGORY_LABELS[event.category] ?? event.category}
-            </span>
-            {hasEnded ? (
-              <span className={styles.badgeCancelled}>Event Ended</span>
-            ) : null}
-          </div>
-
-          <h1 className={styles.title}>{event.title}</h1>
-
-          <p className={styles.muted}>
-            Organized by{' '}
-            <Link to={`/o/${event.organization.slug}`}>
-              <strong>{event.organization.name}</strong>
-            </Link>{' '}
-            ·{' '}
-            <Link
-              to={`/support?organizationId=${event.organization.id}&title=${encodeURIComponent(event.organization.name)}`}
-            >
-              Contact Organizer
-            </Link>
-          </p>
-
-          <div
-            style={{
-              display: 'grid',
-              gap: '0.5rem',
-              padding: '0.9rem 1rem',
-              backgroundColor: 'var(--surface-warm)',
-              borderRadius: 'var(--radius)',
-              border: '1px solid var(--outline-variant)',
-            }}
-          >
-            <div>
-              <strong>Schedule:</strong>{' '}
-              {formatEventDateRange(event.startTime, event.endTime)}
-            </div>
-            <div>
-              <strong>Venue:</strong> {event.venue}
-            </div>
-            <div>
-              <strong>Venue Capacity:</strong>{' '}
-              <span className={styles.mono}>{event.capacity} attendees</span>
-            </div>
-          </div>
-
-          <div>
-            <h2 className={styles.sectionTitle}>About This Event</h2>
-            <p
-              className={styles.muted}
-              style={{ marginTop: '0.5rem', whiteSpace: 'pre-wrap' }}
-            >
-              {event.description}
-            </p>
-          </div>
+      <header className={styles.eventHeading}>
+        <div className={styles.badgeRow}>
+          <span className={styles.badgeCategory}>
+            {EVENT_CATEGORY_LABELS[event.category] ?? event.category}
+          </span>
+          {hasEnded ? (
+            <span className={styles.badgeCancelled}>Event Ended</span>
+          ) : null}
         </div>
 
-        <aside className={styles.card}>
-          <div>
+        <h1 className={styles.title}>{event.title}</h1>
+
+        <p className={styles.muted}>
+          Organized by{' '}
+          <Link to={`/o/${event.organization.slug}`}>
+            <strong>{event.organization.name}</strong>
+          </Link>{' '}
+          ·{' '}
+          <Link
+            to={`/support?organizationId=${event.organization.id}&title=${encodeURIComponent(event.organization.name)}`}
+          >
+            Contact Organizer
+          </Link>
+        </p>
+      </header>
+      <div className={styles.detailLayout}>
+        <div className={styles.detailContent}>
+          <PublicEventMedia
+            imageUrl={event.coverImageUrl}
+            title={event.title}
+            category={event.category}
+            hero
+          />
+          <div className={styles.card}>
+            <dl className={styles.facts}>
+              <div className={styles.fact}>
+                <dt>Schedule</dt>
+                <dd>
+                  {formatEventDateRange(event.startTime, event.endTime)} · PKT
+                </dd>
+              </div>
+              <div className={styles.fact}>
+                <dt>Venue</dt>
+                <dd>{event.venue}</dd>
+              </div>
+              <div className={styles.fact}>
+                <dt>Venue capacity</dt>
+                <dd>{event.capacity} attendees</dd>
+              </div>
+            </dl>
+            <div>
+              <h2 className={styles.sectionTitle}>About This Event</h2>
+              <p className={`${styles.muted} ${styles.description}`}>
+                {event.description}
+              </p>
+            </div>
+          </div>
+        </div>
+        <aside
+          className={`${styles.card} ${styles.ticketPanel}`}
+          aria-label="Ticket options"
+        >
+          <div className={styles.ticketIntro}>
             <span className={styles.kicker}>TICKET TIERS</span>
-            <h2 className={styles.sectionTitle} style={{ marginTop: '0.25rem' }}>
-              Available Passes
-            </h2>
-            <p className={styles.priceHighlight} style={{ marginTop: '0.35rem' }}>
+            <h2 className={styles.sectionTitle}>Available Passes</h2>
+            <p className={styles.priceHighlight}>
               Starting from {formatPricePkr(event.fromPricePaisa)}
             </p>
           </div>
@@ -170,7 +170,7 @@ export function PublicEventDetailPage() {
           {event.ticketTypes.length === 0 ? (
             <p className={styles.muted}>No ticket types listed.</p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div className={styles.tierList}>
               {event.ticketTypes.map((tier) => {
                 const salesOpen =
                   !hasEnded &&
@@ -182,7 +182,7 @@ export function PublicEventDetailPage() {
 
                 return (
                   <div key={tier.id} className={styles.ticketTierCard}>
-                    <div className={styles.headerRow}>
+                    <div className={styles.tierHeader}>
                       <strong>{tier.name}</strong>
                       <span className={styles.priceHighlight}>
                         {formatPricePkr(tier.pricePaisa)}
@@ -204,7 +204,7 @@ export function PublicEventDetailPage() {
                       </span>
                     ) : null}
                     {salesOpen ? (
-                      <div style={{ marginTop: '0.35rem' }}>
+                      <div>
                         <Link
                           to={`/events/${event.id}/checkout?ticketTypeId=${tier.id}`}
                           className={styles.primaryBtn}

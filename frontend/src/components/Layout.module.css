@@ -6,6 +6,212 @@
   color: var(--on-bg);
 }
 
+/* Motion is limited to this checkpoint's three organization routes. */
+.organizationChrome .drawerBackdrop {
+  animation: organizationBackdropEnter 180ms ease-out;
+}
+.organizationChrome .drawer {
+  animation: organizationDrawerEnter 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.organizationChrome :is(.navLink, .mobileNavLink, .primaryLink, .ghostButton, .menuButton) {
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+@keyframes organizationBackdropEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes organizationDrawerEnter {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .organizationChrome .drawerBackdrop,
+  .organizationChrome .drawer {
+    animation: none;
+  }
+}
+
+/* Afterhours is opt-in public chrome. Existing page-body tokens stay unchanged. */
+.homeShell {
+  background: var(--ah-paper);
+}
+.publicChrome:not(.homeShell) {
+  background: var(--ah-paper);
+}
+.publicChrome .homeMain {
+  max-width: none;
+  padding: 0;
+}
+.publicChrome .header,
+.publicChrome .footer,
+.publicChrome .drawer {
+  --primary: var(--ah-violet);
+  --primary-hover: var(--ah-violet-hover);
+  --on-surface: var(--ah-ink);
+  --on-surface-variant: var(--ah-muted);
+  --outline-variant: var(--ah-line);
+  --surface-warm: #eeebf6;
+  --primary-container: #e7defb;
+  --on-primary-container: #35205d;
+  font-family: var(--ah-body);
+  color: var(--ah-ink);
+}
+.publicChrome .header {
+  background: var(--ah-paper);
+  border-color: var(--ah-line);
+}
+.publicChrome .headerInner {
+  min-height: 84px;
+  padding-block: 16px;
+  gap: 22px;
+  flex-wrap: nowrap;
+}
+.publicChrome .brandGroup {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+}
+.publicChrome .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--ah-heading);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -1.5px;
+  text-transform: lowercase;
+}
+.brandMark {
+  display: inline-block;
+  font-size: 32px;
+  line-height: 1;
+}
+.publicChrome .nav {
+  gap: 8px 17px;
+}
+.publicChrome .navLink {
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+.publicChrome .navLinkActive {
+  color: var(--ah-ink);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+.publicChrome .desktopAuth {
+  gap: 10px;
+}
+.publicChrome .primaryLink,
+.publicChrome .ghostButton,
+.publicChrome .menuButton {
+  min-height: 44px;
+  border-radius: 100px;
+  font-family: var(--ah-body);
+}
+.publicChrome .primaryLink {
+  background: var(--ah-violet);
+  color: #fff;
+  padding-inline: 22px;
+}
+.publicChrome .primaryLink:hover {
+  background: var(--ah-violet-hover);
+}
+.publicChrome .ghostButton {
+  border-color: transparent;
+}
+.publicChrome .menuButton {
+  background: transparent;
+  border-color: #a49bad;
+}
+.publicChrome .userPill {
+  border-radius: 100px;
+  min-height: 44px;
+}
+.publicChrome .header :focus-visible,
+.publicChrome .footer :focus-visible,
+.publicChrome .drawer :focus-visible {
+  outline: 3px solid var(--ah-focus);
+  outline-offset: 3px;
+}
+.createOrgLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px;
+  font: 600 12px/1.4 var(--ah-body);
+  text-decoration: none;
+  color: var(--ah-ink);
+  white-space: nowrap;
+}
+.createOrgLink:hover {
+  color: var(--ah-violet);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.publicChrome .drawer {
+  background: var(--ah-panel);
+  border-color: var(--ah-line);
+}
+.publicChrome .mobileNavLink {
+  border-radius: 8px;
+  font-size: 15px;
+}
+.publicChrome .drawerFooterActions .createOrgLink {
+  justify-content: flex-start;
+  font-size: 14px;
+}
+.publicChrome .footer {
+  background: var(--ah-paper);
+  border-color: var(--ah-line);
+}
+.publicChrome .footerInner {
+  padding-block: 42px 32px;
+}
+.publicChrome .footerTagline {
+  font-size: 14px;
+  line-height: 1.8;
+  max-width: 35ch;
+}
+.publicChrome .footerColTitle {
+  font-family: var(--ah-body);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.publicChrome .footerLink {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+}
+.publicChrome .footerBottom {
+  color: var(--ah-muted);
+  border-color: var(--ah-line);
+  font-family: var(--ah-body);
+  font-size: 11px;
+}
+.skipLink {
+  position: absolute;
+  z-index: 100;
+  left: 16px;
+  top: 12px;
+  padding: 12px 18px;
+  border-radius: 6px;
+  background: var(--ah-violet);
+  color: #fff;
+  font: 600 14px/1.4 var(--ah-body);
+  transform: translateY(-180%);
+}
+.skipLink:focus {
+  transform: translateY(0);
+  outline: 3px solid var(--ah-citron);
+  outline-offset: 3px;
+}
+
 .header {
   position: sticky;
   top: 0;
@@ -417,5 +623,41 @@
   .footerColumns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .publicChrome .headerInner {
+    min-height: 74px;
+    padding: 12px 20px;
+  }
+  .publicChrome .brand {
+    font-size: 25px;
+  }
+  .publicChrome .brandMark {
+    font-size: 29px;
+  }
+  .publicChrome .brandGroup {
+    gap: 0;
+  }
+  .publicChrome .footerInner {
+    padding-top: 30px;
+  }
+  .publicChrome .footerLink {
+    min-height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .homeMain {
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .publicChrome .header *,
+  .publicChrome .footer *,
+  .publicChrome .drawer *,
+  .skipLink {
+    transition: none;
+    animation: none;
   }
 }

@@ -7,7 +7,8 @@ import {
   formatEventDateRange,
   formatEventDateTime,
 } from '../events/events.formatters';
-import styles from '../orders/Orders.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './CustomerTickets.module.css';
 import { QrCodeCanvas } from './QrCodeCanvas';
 import { fetchMyTicket } from './tickets.api';
 
@@ -22,12 +23,18 @@ export function TicketDetailPage() {
   });
 
   if (ticketQuery.isLoading) {
-    return <div className={styles.card}>Loading ticket…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <div className={`${styles.card} ${styles.stateCard}`} role="status">
+          Loading ticket…
+        </div>
+      </section>
+    );
   }
 
   if (ticketQuery.isError || !ticketQuery.data) {
     return (
-      <section className={styles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link to="/tickets" className={styles.backLink}>
           ← Back to My Tickets
         </Link>
@@ -47,40 +54,43 @@ export function TicketDetailPage() {
   const ticket = ticketQuery.data;
 
   return (
-    <section className={styles.page}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
       <Link to="/tickets" className={styles.backLink}>
         ← Back to My Tickets
       </Link>
 
+      <header className={styles.detailHeading}>
+        <div>
+          <span className={styles.kicker}>{ticket.ticketTypeName}</span>
+          <h1 className={styles.title}>{ticket.eventTitle}</h1>
+          <p className={styles.ticketReference}>
+            <span>Ticket reference</span>
+            <span className={styles.mono}>{ticket.id}</span>
+          </p>
+        </div>
+        <span
+          className={
+            ticket.status === 'ISSUED'
+              ? styles.badgePaid
+              : ticket.status === 'CHECKED_IN'
+                ? styles.badgeReview
+                : styles.badgeExpired
+          }
+        >
+          {formatTicketStatus(ticket.status)}
+        </span>
+      </header>
+
+      {ticket.eventStatus === 'CANCELLED' ? (
+        <AuthBanner
+          tone="error"
+          title="Event Cancelled"
+          message="This event was cancelled by the organizer. Contact the organizer regarding manual refunds."
+        />
+      ) : null}
+
       <div className={styles.layoutGrid}>
         <div className={styles.card}>
-          <div className={styles.headerRow}>
-            <div>
-              <span className={styles.kicker}>{ticket.ticketTypeName}</span>
-              <h1 className={styles.title}>{ticket.eventTitle}</h1>
-              <p className={styles.mono}>{ticket.id}</p>
-            </div>
-            <span
-              className={
-                ticket.status === 'ISSUED'
-                  ? styles.badgePaid
-                  : ticket.status === 'CHECKED_IN'
-                    ? styles.badgeReview
-                    : styles.badgeExpired
-              }
-            >
-              {formatTicketStatus(ticket.status)}
-            </span>
-          </div>
-
-          {ticket.eventStatus === 'CANCELLED' ? (
-            <AuthBanner
-              tone="error"
-              title="Event Cancelled"
-              message="This event was cancelled by the organizer. Contact the organizer regarding manual refunds."
-            />
-          ) : null}
-
           <dl className={styles.dl}>
             <div className={styles.dlRow}>
               <dt className={styles.muted}>Attendee name</dt>
@@ -91,7 +101,10 @@ export function TicketDetailPage() {
             <div className={styles.dlRow}>
               <dt className={styles.muted}>Event schedule</dt>
               <dd>
-                {formatEventDateRange(ticket.eventStartTime, ticket.eventEndTime)}
+                {formatEventDateRange(
+                  ticket.eventStartTime,
+                  ticket.eventEndTime,
+                )}
               </dd>
             </div>
             <div className={styles.dlRow}>
@@ -114,7 +127,7 @@ export function TicketDetailPage() {
             ) : null}
           </dl>
 
-          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <div className={styles.detailActions}>
             <Link
               to={`/orders/${ticket.orderId}`}
               className={styles.secondaryBtn}
@@ -139,17 +152,21 @@ export function TicketDetailPage() {
         </div>
 
         <aside
-          className={styles.summaryCard}
-          style={{ alignItems: 'center', textAlign: 'center' }}
+          className={`${styles.card} ${styles.qrPanel}`}
+          aria-labelledby="ticket-entry-qr"
         >
-          <h2 className={styles.sectionTitle}>Gate Entry QR</h2>
+          <h2 id="ticket-entry-qr" className={styles.sectionTitle}>
+            Gate Entry QR
+          </h2>
           {ticket.status === 'ISSUED' && ticket.qrValue ? (
             <>
-              <QrCodeCanvas
-                value={ticket.qrValue}
-                size={230}
-                alt={`Entry QR for ${ticket.attendeeName}`}
-              />
+              <div className={styles.qrFrame}>
+                <QrCodeCanvas
+                  value={ticket.qrValue}
+                  size={230}
+                  alt={`Entry QR for ${ticket.attendeeName}`}
+                />
+              </div>
               <p className={styles.helperText}>
                 Present this QR code and your student ID at check-in.
               </p>

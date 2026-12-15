@@ -5,7 +5,8 @@ import { parseApiError } from '../../api/api-errors';
 import { formatTicketStatus } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
 import { formatEventDateRange } from '../events/events.formatters';
-import styles from '../orders/Orders.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './CustomerTickets.module.css';
 import { QrCodeCanvas } from './QrCodeCanvas';
 import { fetchMyTickets } from './tickets.api';
 import type { TicketStatus } from './tickets.types';
@@ -40,8 +41,8 @@ export function MyTicketsPage() {
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
 
   return (
-    <section className={styles.page}>
-      <div className={styles.headerRow}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <header className={styles.hero}>
         <div>
           <span className={styles.kicker}>MY TICKETS</span>
           <h1 className={styles.title}>Event Entry Passes</h1>
@@ -49,7 +50,7 @@ export function MyTicketsPage() {
             Present your active QR pass at the event gate for verification.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+        <div className={styles.headerActions}>
           {eventIdFilter ? (
             <button
               type="button"
@@ -66,7 +67,7 @@ export function MyTicketsPage() {
             Explore Events
           </Link>
         </div>
-      </div>
+      </header>
 
       <div
         className={styles.filterRow}
@@ -77,6 +78,7 @@ export function MyTicketsPage() {
           <button
             key={tab.label}
             type="button"
+            aria-pressed={statusFilter === tab.value}
             onClick={() => {
               setStatusFilter(tab.value);
               setPage(1);
@@ -97,9 +99,14 @@ export function MyTicketsPage() {
           message={parseApiError(ticketsQuery.error).message}
         />
       ) : ticketsQuery.isLoading ? (
-        <div className={styles.card}>Loading your tickets…</div>
+        <div className={`${styles.card} ${styles.stateCard}`} role="status">
+          Loading your tickets…
+        </div>
       ) : tickets.length === 0 ? (
-        <div className={styles.card}>
+        <div className={`${styles.card} ${styles.stateCard}`} role="status">
+          <span className={styles.stateMark} aria-hidden="true">
+            ✳
+          </span>
           <h2 className={styles.sectionTitle}>No Tickets Yet</h2>
           <p className={styles.muted}>
             {statusFilter
@@ -109,18 +116,12 @@ export function MyTicketsPage() {
         </div>
       ) : (
         <>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
-              gap: '1.1rem',
-            }}
-          >
+          <div className={styles.ticketGrid}>
             {tickets.map((ticket) => (
-              <article key={ticket.id} className={styles.card}>
-                <div className={styles.headerRow}>
+              <article key={ticket.id} className={styles.ticketCard}>
+                <header className={styles.ticketHeader}>
                   <div>
-                    <span className={styles.helperText}>
+                    <span className={styles.ticketType}>
                       {ticket.ticketTypeName}
                     </span>
                     <h2 className={styles.sectionTitle}>{ticket.eventTitle}</h2>
@@ -136,62 +137,51 @@ export function MyTicketsPage() {
                   >
                     {formatTicketStatus(ticket.status)}
                   </span>
-                </div>
+                </header>
 
-                <div>
-                  <div>
-                    <strong>Attendee:</strong> {ticket.attendeeName}
+                <div className={styles.ticketBody}>
+                  <div className={styles.ticketFacts}>
+                    <div className={styles.attendee}>
+                      <strong>Attendee:</strong> {ticket.attendeeName}
+                    </div>
+                    <div className={styles.helperText}>
+                      {formatEventDateRange(
+                        ticket.eventStartTime,
+                        ticket.eventEndTime,
+                      )}{' '}
+                      · {ticket.venue}
+                    </div>
                   </div>
-                  <div className={styles.helperText}>
-                    {formatEventDateRange(
-                      ticket.eventStartTime,
-                      ticket.eventEndTime,
-                    )}{' '}
-                    · {ticket.venue}
-                  </div>
-                </div>
 
-                {ticket.eventStatus === 'CANCELLED' ? (
-                  <AuthBanner
-                    tone="error"
-                    message="This event was cancelled by the organizer."
-                  />
-                ) : null}
-
-                {ticket.status === 'ISSUED' && ticket.qrValue ? (
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                    }}
-                  >
-                    <QrCodeCanvas
-                      value={ticket.qrValue}
-                      size={168}
-                      alt={`QR pass for ${ticket.attendeeName}`}
+                  {ticket.eventStatus === 'CANCELLED' ? (
+                    <AuthBanner
+                      tone="error"
+                      message="This event was cancelled by the organizer."
                     />
-                    <span className={styles.helperText}>
-                      Gate Entry Credential
-                    </span>
-                  </div>
-                ) : (
-                  <p className={styles.helperText}>
-                    {ticket.status === 'CHECKED_IN'
-                      ? 'Already checked in — QR pass retired.'
-                      : 'Voided ticket — QR pass disabled.'}
-                  </p>
-                )}
+                  ) : null}
 
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: '0.5rem',
-                    marginTop: 'auto',
-                  }}
-                >
+                  {ticket.status === 'ISSUED' && ticket.qrValue ? (
+                    <div className={styles.ticketAdmission}>
+                      <div className={styles.qrFrame}>
+                        <QrCodeCanvas
+                          value={ticket.qrValue}
+                          size={168}
+                          alt={`QR pass for ${ticket.attendeeName}`}
+                        />
+                      </div>
+                      <span className={styles.helperText}>
+                        Gate Entry Credential
+                      </span>
+                    </div>
+                  ) : (
+                    <p className={styles.helperText}>
+                      {ticket.status === 'CHECKED_IN'
+                        ? 'Already checked in — QR pass retired.'
+                        : 'Voided ticket — QR pass disabled.'}
+                    </p>
+                  )}
+                </div>
+                <div className={styles.ticketActions}>
                   <Link
                     to={`/orders/${ticket.orderId}`}
                     className={styles.secondaryBtn}
@@ -200,7 +190,7 @@ export function MyTicketsPage() {
                   </Link>
                   <Link
                     to={`/tickets/${ticket.id}`}
-                    className={styles.secondaryBtn}
+                    className={styles.primaryBtn}
                   >
                     Full Pass →
                   </Link>
@@ -214,7 +204,7 @@ export function MyTicketsPage() {
               <span className={styles.helperText}>
                 Page {meta.page} of {totalPages} ({meta.total} total)
               </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className={styles.paginationActions}>
                 <button
                   type="button"
                   className={styles.secondaryBtn}

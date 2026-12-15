@@ -11,7 +11,8 @@ import {
   createOrganizationSchema,
   slugifyOrganizationName,
 } from './organizations.schemas';
-import styles from './Organizations.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './OrganizationManagement.module.css';
 
 export function CreateOrganizationPage() {
   const navigate = useNavigate();
@@ -45,8 +46,7 @@ export function CreateOrganizationPage() {
       const created = await createOrganization({
         name: values.name.trim(),
         slug: values.slug.trim().toLowerCase(),
-        description:
-          trimmedDesc && trimmedDesc.length > 0 ? trimmedDesc : null,
+        description: trimmedDesc && trimmedDesc.length > 0 ? trimmedDesc : null,
       });
 
       await queryClient.invalidateQueries({ queryKey: ['organizations'] });
@@ -69,22 +69,24 @@ export function CreateOrganizationPage() {
   }
 
   return (
-    <section className={styles.formShell}>
+    <section className={`${afterhours.theme} ${styles.formShell}`}>
       <Link to="/organizations" className={styles.backLink}>
         ← Back to My Organizations
       </Link>
 
-      <div>
+      <header className={styles.formHeading}>
         <span className={styles.kicker}>ORGANIZATION ONBOARDING</span>
         <h1 className={styles.title}>Create your organization</h1>
         <p className={styles.subtitle}>
-          You will automatically become an Organization Admin for this workspace.
+          You will automatically become an Organization Admin for this
+          workspace.
         </p>
-      </div>
+      </header>
 
       <form
         onSubmit={handleSubmit(onSubmit)}
         className={`${styles.card} ${styles.formCard} ${styles.form}`}
+        aria-busy={isSubmitting}
         noValidate
       >
         {formError ? <AuthBanner tone="error" message={formError} /> : null}
@@ -99,6 +101,7 @@ export function CreateOrganizationPage() {
             placeholder="e.g. Computer Science Society"
             disabled={isSubmitting}
             aria-invalid={errors.name ? 'true' : undefined}
+            aria-describedby={errors.name ? 'org-name-error' : undefined}
             className={`${styles.input} ${errors.name ? styles.inputInvalid : ''}`}
             {...nameField}
             onChange={(event) => {
@@ -111,7 +114,13 @@ export function CreateOrganizationPage() {
             }}
           />
           {errors.name ? (
-            <span className={styles.fieldError}>{errors.name.message}</span>
+            <span
+              id="org-name-error"
+              className={styles.fieldError}
+              role="alert"
+            >
+              {errors.name.message}
+            </span>
           ) : null}
         </div>
 
@@ -129,6 +138,9 @@ export function CreateOrganizationPage() {
               placeholder="computer-science-society"
               disabled={isSubmitting}
               aria-invalid={errors.slug ? 'true' : undefined}
+              aria-describedby={
+                errors.slug ? 'org-slug-help org-slug-error' : 'org-slug-help'
+              }
               className={styles.slugInput}
               {...slugField}
               onChange={(event) => {
@@ -137,11 +149,17 @@ export function CreateOrganizationPage() {
               }}
             />
           </div>
-          <span className={styles.helperText}>
+          <span id="org-slug-help" className={styles.helperText}>
             Lowercase letters, digits, and single hyphens only (3–50 chars).
           </span>
           {errors.slug ? (
-            <span className={styles.fieldError}>{errors.slug.message}</span>
+            <span
+              id="org-slug-error"
+              className={styles.fieldError}
+              role="alert"
+            >
+              {errors.slug.message}
+            </span>
           ) : null}
         </div>
 
@@ -155,11 +173,18 @@ export function CreateOrganizationPage() {
             placeholder="Describe your society, club, or event organizer mission."
             disabled={isSubmitting}
             aria-invalid={errors.description ? 'true' : undefined}
+            aria-describedby={
+              errors.description ? 'org-description-error' : undefined
+            }
             className={`${styles.textarea} ${errors.description ? styles.inputInvalid : ''}`}
             {...register('description')}
           />
           {errors.description ? (
-            <span className={styles.fieldError}>
+            <span
+              id="org-description-error"
+              className={styles.fieldError}
+              role="alert"
+            >
               {errors.description.message}
             </span>
           ) : null}

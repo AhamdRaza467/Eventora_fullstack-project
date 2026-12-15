@@ -65,6 +65,16 @@ export async function startOrderPayment(
   return response.data.data;
 }
 
+export async function cancelPendingOrder(
+  orderId: string,
+): Promise<OrderDetail> {
+  const response = await apiClient.post<ApiSuccessResponse<OrderDetail>>(
+    `/orders/${orderId}/cancel`,
+    {},
+  );
+  return response.data.data;
+}
+
 export function performPaymentRedirect(
   redirect: PayOrderResponse['redirect'],
   navigate: (to: string) => void,

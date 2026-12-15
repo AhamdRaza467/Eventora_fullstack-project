@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
 import {
   formatOrderStatus,
@@ -17,11 +22,13 @@ import {
 import { QrCodeCanvas } from '../tickets/QrCodeCanvas';
 import { statusBadgeClass } from './order-status-badge';
 import {
+  cancelPendingOrder,
   fetchMyOrderDetails,
   performPaymentRedirect,
   startOrderPayment,
 } from './orders.api';
-import styles from './Orders.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './CustomerOrders.module.css';
 
 function getCountdownLabel(expiresAtIso: string, nowMs: number): string {
   const diffSec = Math.max(
@@ -41,7 +48,9 @@ export function OrderDetailPage() {
   const queryClient = useQueryClient();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [startingPayment, setStartingPayment] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const [cancelMessage, setCancelMessage] = useState<string | null>(null);
   const returnedFromGateway = searchParams.get('payment') === 'returned';
 
   const detailQuery = useQuery({
@@ -72,12 +81,18 @@ export function OrderDetailPage() {
   }, [detailQuery.data?.status]);
 
   if (detailQuery.isLoading) {
-    return <div className={styles.card}>Loading order details…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <div className={`${styles.card} ${styles.stateCard}`} role="status">
+          Loading order details…
+        </div>
+      </section>
+    );
   }
 
   if (detailQuery.isError || !detailQuery.data) {
     return (
-      <section className={styles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link to="/orders" className={styles.backLink}>
           ← Back to My Orders
         </Link>
@@ -99,13 +114,20 @@ export function OrderDetailPage() {
     order.status === 'PENDING_PAYMENT' &&
     new Date(order.expiresAt).getTime() > nowMs;
   const canStartPayment =
-    isUnexpiredPending &&
-    !order.payment &&
-    order.event.status === 'PUBLISHED';
+    isUnexpiredPending && !order.payment && order.event.status === 'PUBLISHED';
+  const canCancelUnpaid = order.status === 'PENDING_PAYMENT' && !order.payment;
+  const isPaymentVerifying =
+    order.status === 'PENDING_PAYMENT' &&
+    Boolean(order.payment) &&
+    (order.payment?.status === 'INITIATED' ||
+      order.payment?.status === 'PENDING');
+  const isLocallyElapsedUnpaid =
+    order.status === 'PENDING_PAYMENT' && !order.payment && !isUnexpiredPending;
 
   async function handleStartPayment() {
-    if (startingPayment) return;
+    if (startingPayment || cancelling) return;
     setPayError(null);
+    setCancelMessage(null);
     setStartingPayment(true);
     try {
       const response = await startOrderPayment(order.id);
@@ -113,32 +135,88 @@ export function OrderDetailPage() {
       performPaymentRedirect(response.redirect, (to) => navigate(to));
     } catch (error) {
       setPayError(parseApiError(error).message);
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
       setStartingPayment(false);
     }
   }
 
+  async function handleCancelOrder() {
+    if (cancelling || startingPayment) return;
+    setPayError(null);
+    setCancelMessage(null);
+    setCancelling(true);
+    try {
+      await cancelPendingOrder(order.id);
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
+      await detailQuery.refetch();
+      setCancelMessage(
+        'This unpaid order has been safely cancelled. You can now start a fresh checkout.',
+      );
+    } catch (error) {
+      setPayError(parseApiError(error).message);
+      await detailQuery.refetch();
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   return (
-    <section className={styles.page}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
       <Link to="/orders" className={styles.backLink}>
         ← Back to My Orders
       </Link>
 
-      <div className={styles.headerRow}>
+      <header className={styles.detailHeading}>
         <div>
           <span className={styles.kicker}>ORDER DETAILS</span>
           <h1 className={styles.title}>{order.event.title}</h1>
-          <p className={styles.mono}>{order.id}</p>
+          <p className={styles.orderReference}>
+            <span>Order reference</span>
+            <span className={styles.mono}>{order.id}</span>
+          </p>
         </div>
-        <span className={statusBadgeClass(order.status)}>
+        <span
+          className={`${statusBadgeClass(order.status)} ${styles.statusBadge}`}
+        >
           {formatOrderStatus(order.status)}
         </span>
-      </div>
+      </header>
 
-      {returnedFromGateway && order.status === 'PENDING_PAYMENT' ? (
+      {isPaymentVerifying ? (
         <AuthBanner
           tone="info"
-          title="Verifying Payment Status"
-          message="Returned from the payment gateway. Eventora is verifying your payment server-side—if checkout was closed without payment, this order expires 15 minutes after creation so you can start a new checkout."
+          title={
+            returnedFromGateway
+              ? 'Verifying Payment Status'
+              : 'Payment Attempt In Progress'
+          }
+          message="A payment attempt has already been started for this order and is awaiting provider verification. A duplicate payment or cancellation is disabled until the gateway returns a final status or the order closes."
+        />
+      ) : null}
+
+      {cancelMessage ? (
+        <AuthBanner
+          tone="info"
+          title="Order Cancelled"
+          message={cancelMessage}
+        />
+      ) : null}
+
+      {isLocallyElapsedUnpaid ? (
+        <AuthBanner
+          tone="warning"
+          title="Checkout Window Elapsed"
+          message="The 15-minute checkout window elapsed without a payment attempt. You can start a new checkout or cancel this unpaid order."
+          action={
+            order.event.status === 'PUBLISHED' ? (
+              <Link
+                to={`/events/${order.event.id}/checkout`}
+                className={styles.secondaryBtn}
+              >
+                Start New Checkout →
+              </Link>
+            ) : undefined
+          }
         />
       ) : null}
 
@@ -215,7 +293,9 @@ export function OrderDetailPage() {
       <div className={styles.layoutGrid}>
         <div className={styles.card}>
           <div>
-            <h2 className={styles.sectionTitle}>Price Snapshot &amp; Schedule</h2>
+            <h2 className={styles.sectionTitle}>
+              Price Snapshot &amp; Schedule
+            </h2>
             <p className={styles.helperText}>
               Unit price and total are locked at checkout time.
             </p>
@@ -275,16 +355,18 @@ export function OrderDetailPage() {
             {order.paidAt ? (
               <div className={styles.dlRow}>
                 <dt className={styles.muted}>Paid at</dt>
-                <dd className={styles.mono}>{formatEventDateTime(order.paidAt)}</dd>
+                <dd className={styles.mono}>
+                  {formatEventDateTime(order.paidAt)}
+                </dd>
               </div>
             ) : null}
           </dl>
 
           <div>
-            <h3 className={styles.sectionTitle} style={{ fontSize: '1.05rem' }}>
+            <h3 className={styles.subsectionTitle}>
               Attendees ({order.attendees.length})
             </h3>
-            <ul className={styles.attendeeList} style={{ marginTop: '0.6rem' }}>
+            <ul className={styles.attendeeList}>
               {order.attendees.map((attendee) => (
                 <li key={attendee.seqNo} className={styles.attendeeItem}>
                   <span className={styles.mono}>#{attendee.seqNo}</span>
@@ -311,7 +393,9 @@ export function OrderDetailPage() {
               </div>
               <div className={styles.dlRow}>
                 <dt className={styles.muted}>Merchant ref</dt>
-                <dd className={styles.mono}>{order.payment.merchantReference}</dd>
+                <dd className={styles.mono}>
+                  {order.payment.merchantReference}
+                </dd>
               </div>
               {order.payment.providerReference ? (
                 <div className={styles.dlRow}>
@@ -342,7 +426,7 @@ export function OrderDetailPage() {
           {canStartPayment ? (
             <button
               type="button"
-              disabled={startingPayment}
+              disabled={startingPayment || cancelling}
               onClick={() => void handleStartPayment()}
               className={styles.primaryBtn}
             >
@@ -350,10 +434,21 @@ export function OrderDetailPage() {
             </button>
           ) : null}
 
+          {canCancelUnpaid ? (
+            <button
+              type="button"
+              disabled={cancelling || startingPayment}
+              onClick={() => void handleCancelOrder()}
+              className={styles.secondaryBtn}
+            >
+              {cancelling ? 'Cancelling Order…' : 'Cancel Order'}
+            </button>
+          ) : null}
+
           {order.tickets.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                <h3 className={styles.sectionTitle} style={{ fontSize: '1.02rem' }}>
+            <div className={styles.issuedTickets}>
+              <div className={styles.ticketHeading}>
+                <h3 className={styles.subsectionTitle}>
                   Issued Tickets ({order.tickets.length})
                 </h3>
                 <Link
@@ -364,26 +459,15 @@ export function OrderDetailPage() {
                 </Link>
               </div>
               {order.tickets.map((ticket) => (
-                <div
-                  key={ticket.id}
-                  style={{
-                    border: '1px solid var(--outline-variant)',
-                    borderRadius: 'var(--radius)',
-                    padding: '0.75rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.5rem',
-                    backgroundColor: 'var(--surface)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                <div key={ticket.id} className={styles.ticketCard}>
+                  <div className={styles.ticketHeading}>
                     <strong>{ticket.attendeeName}</strong>
                     <span className={styles.helperText}>
                       {formatTicketStatus(ticket.status)}
                     </span>
                   </div>
                   {ticket.qrValue && ticket.status === 'ISSUED' ? (
-                    <div style={{ display: 'flex', justifyContent: 'center', padding: '0.25rem 0' }}>
+                    <div className={styles.qrFrame}>
                       <QrCodeCanvas
                         value={ticket.qrValue}
                         size={140}
@@ -391,7 +475,10 @@ export function OrderDetailPage() {
                       />
                     </div>
                   ) : null}
-                  <Link to={`/tickets/${ticket.id}`} className={styles.secondaryBtn}>
+                  <Link
+                    to={`/tickets/${ticket.id}`}
+                    className={styles.secondaryBtn}
+                  >
                     View Ticket Details
                   </Link>
                 </div>

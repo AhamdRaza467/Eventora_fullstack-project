@@ -4,7 +4,8 @@ import {
   formatEventDateRange,
   formatPricePkr,
 } from './events.formatters';
-import styles from './Events.module.css';
+import styles from './PublicDiscovery.module.css';
+import { PublicEventMedia } from './PublicEventMedia';
 import type { PublicEventListItem } from './events.types';
 
 interface PublicEventCardProps {
@@ -16,30 +17,19 @@ export function PublicEventCard({
   event,
   showOrganizationLink = true,
 }: PublicEventCardProps) {
-  const categoryLabel =
-    EVENT_CATEGORY_LABELS[event.category] ?? event.category;
+  const categoryLabel = EVENT_CATEGORY_LABELS[event.category] ?? event.category;
 
   return (
     <article className={styles.eventCard}>
       <div>
-        {event.coverImageUrl ? (
-          <img
-            src={event.coverImageUrl}
-            alt={event.title}
-            className={styles.coverMedia}
-            loading="lazy"
-          />
-        ) : (
-          <div className={styles.coverFallback}>
-            <span className={styles.badgeCategory}>{categoryLabel}</span>
-            <span className={styles.mono}>{event.organization.name}</span>
-          </div>
-        )}
+        <PublicEventMedia
+          imageUrl={event.coverImageUrl}
+          title={event.title}
+          category={event.category}
+        />
 
         <div className={styles.eventCardBody}>
-          {event.coverImageUrl ? (
-            <span className={styles.badgeCategory}>{categoryLabel}</span>
-          ) : null}
+          <span className={styles.badgeCategory}>{categoryLabel}</span>
 
           <h3 className={styles.eventTitle}>
             <Link to={`/events/${event.id}`} className={styles.eventTitleLink}>
@@ -48,12 +38,12 @@ export function PublicEventCard({
           </h3>
 
           <p className={styles.helperText}>
-            {formatEventDateRange(event.startTime, event.endTime)}
+            {formatEventDateRange(event.startTime, event.endTime)} · PKT
           </p>
           <p className={styles.muted}>{event.venue}</p>
 
           {showOrganizationLink ? (
-            <p className={styles.helperText}>
+            <p className={`${styles.helperText} ${styles.eventHost}`}>
               Hosted by{' '}
               <Link to={`/o/${event.organization.slug}`}>
                 {event.organization.name}
@@ -64,11 +54,14 @@ export function PublicEventCard({
       </div>
 
       <div className={styles.eventCardFooter}>
-        <span className={styles.priceHighlight}>
-          From {formatPricePkr(event.fromPricePaisa)}
+        <span className={styles.cardPrice}>
+          <span>From</span>
+          <strong className={styles.priceHighlight}>
+            {formatPricePkr(event.fromPricePaisa)}
+          </strong>
         </span>
-        <Link to={`/events/${event.id}`} className={styles.secondaryBtn}>
-          View Details
+        <Link to={`/events/${event.id}`} className={styles.primaryBtn}>
+          View details <span aria-hidden="true">↗</span>
         </Link>
       </div>
     </article>

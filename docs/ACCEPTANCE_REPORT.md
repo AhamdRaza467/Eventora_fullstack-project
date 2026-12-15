@@ -82,12 +82,15 @@ Verified via Chromium (`78178d84-732d-4677-93a9-65067f7e0392`, `BROWSER_HOST_FAC
 ### Critical / High Functional Bugs
 - **None observed** across Journeys 1–4.
 
-### Medium / Low Bugs & UI/UX Observations
-1. **Stale post-logout `from` redirect across accounts (Medium — Routing UX, observed in Journey 3):** When `demo.organizer` signed out from `/organizations/33bad563-.../support/24dc1849-...` and `demo.scanner` subsequently signed in at `/login`, the app redirected `demo.scanner` to the organizer's prior support route (`GET /api/v1/support/conversations/24dc1849-...` → `404`).
-2. **Header nav collapses to drawer at ~853px CSS / Windows 150% DPI (`1280x800` window) (Low — Responsive UX, observed in Journeys 2 & 3):** `@media (max-width: 900px)` triggers when `1280px` physical width scales to `~853px` CSS pixels, collapsing desktop nav into `Menu`.
-3. **Table horizontal scrolling / right-edge clip inside containers at `1280x800` (`AdminOrganizationsPage`, `EventScannersPage`, Journeys 2 & 4):** Right edge of `Action` buttons (`Suspend`/`Reactivate`) on `/admin/organizations` clips slightly in the scroll container, and the Scanners table scrolls horizontally.
-4. **Raw uppercase result code badges on Check-in Result Card (`ScannerEventScanPage.tsx`, Journey 3):** While headlines are descriptive, result pill tags still render raw enum keys (`VALID`, `ALREADY_USED`, `INVALID`, `WRONG_EVENT`, `NOT_ELIGIBLE`, `NOT_ASSIGNED`).
-5. **Minor Customer UI Details (Journey 1):** Filter reset button reads `Clear` (`EventsDiscoveryPage.tsx`), `/support` order dropdown omits ticket tier name (`MySupportPage.tsx`), and `QrCodeCanvas` renders a base64 PNG `<img>` rather than `<canvas>`.
+### Medium / Low Bugs & UI/UX Observations (Updated After Checkpoint 5)
+1. **Stale post-logout `from` redirect across accounts (Medium — Routing UX, observed in Journey 3) — RESOLVED in Checkpoint 5:** When `demo.organizer` signed out from `/organizations/33bad563-.../support/24dc1849-...` and `demo.scanner` subsequently signed in at `/login`, the app previously redirected `demo.scanner` to the organizer's prior support route (`404`). Fixed in `AuthProvider`, `RouteGuards`, `LoginPage`, `AccountPage`, `Layout`, and `auth-redirect.utils.ts` via `suppressNextFromCapture`, `previousUserEmail`, and `resolvePostLoginPath()` while preserving same-session guest checkout/protected redirects.
+2. **Header nav collapses to drawer at ~853px CSS / Windows 150% DPI (`1280x800` window) (Low — Responsive UX, observed in Journeys 2 & 3) — RESOLVED in Checkpoint 5:** Moved mobile drawer breakpoint in `Layout.module.css` from `max-width: 900px` to `max-width: 767px` and tuned responsive compact header spacing (`<= 1120px`) so `853px` CSS (`1280px` at 150% DPI) renders inline desktop navigation while `375px` preserves `#mobile-nav-drawer`.
+3. **Table horizontal scrolling / right-edge clip inside containers at `1280x800` (`AdminOrganizationsPage`, `EventScannersPage`, Journeys 2 & 4) — RESOLVED in Checkpoint 5:** Updated `AdminOrganizations.module.css` and `Checkin.module.css` with wrapped text cells (`overflow-wrap: anywhere`), compact responsive cell padding, and non-clipping `width: 1%; white-space: nowrap` right-aligned action cells.
+4. **Raw uppercase result code badges on Check-in Result Card (`ScannerEventScanPage.tsx`, Journey 3) — RESOLVED in Checkpoint 5:** Added `CHECKIN_SCAN_RESULT_LABELS` and `formatCheckinScanResult()` in `status-labels.ts` and updated `ScannerEventScanPage.tsx` (`Valid Pass`, `Already Used`, `Invalid QR`, `Wrong Event`, `Not Eligible`, `Not Assigned`) while keeping internal `CheckinScanResult` enum handling intact.
+5. **Minor Customer UI Details (Journey 1) — PARTIALLY RESOLVED in Checkpoint 5:**
+   - Filter reset button renamed from `Clear` to `Reset` (`EventsDiscoveryPage.tsx`) — **Resolved**.
+   - `/support` order dropdown now includes ticket tier name when available (`MySupportPage.tsx`) — **Resolved**.
+   - `QrCodeCanvas` renders a base64 PNG `<img>` rather than `<canvas>` — **Deferred / Minor** (functional visual QR display already confirmed).
 
 ---
 
@@ -103,3 +106,13 @@ Verified via Chromium (`78178d84-732d-4677-93a9-65067f7e0392`, `BROWSER_HOST_FAC
 1. **`REVIEW_REQUIRED` / Manual Refund Browser Flow:** The `Needs-Review Orders` queue rendered cleanly as empty; interactive `Issue Tickets`, `Start Manual Refund`, and `Mark Refund Completed` UI buttons were not triggered live in Chromium because no order entered `REVIEW_REQUIRED` during normal mock flows (verified in backend PostgreSQL E2E tests).
 2. **Live Camera Stream QR Scan:** QR image PNG upload (`html5-qrcode`) and manual QR entry were verified; live physical webcam streaming (`Start Camera Scan`) could not be exercised in headless Chromium.
 3. **Live JazzCash Sandbox Transactions:** Intentionally skipped per Checkpoint 4 rules (`MockPaymentProvider` only); live JazzCash Sandbox awaits vendor credentials and `V1`–`V8` verification.
+
+---
+
+## 7. Checkpoint 5 — Re-Verification Results
+
+Verified in Chromium (`797a86b2-dc0b-460f-9250-3d319464cbef`, `BROWSER_HOST_FACTS`: `http://localhost:5173`, `blocked_origins: none`, `0` console errors, `0` unexpected failed HTTP requests) plus frontend build, lint, and Node unit assertions:
+- **Multi-account redirect isolation:** Signed in as `demo.organizer` on `/organizations/.../support/...`, signed out, and signed in as `demo.scanner` → landed on `/account` (`404` absent).
+- **Same-session guest redirect preserved:** Visited `/events/2dd07eb9-.../checkout` unauthenticated → redirected to `/login`, signed in as `qa.buyer` → returned to `/events/2dd07eb9-.../checkout`.
+- **Responsive header & tables (`1280x800`, `853x600`, `375x812`):** Inline desktop navigation stayed visible on `/admin/organizations` and `QA Builders Guild` Scanners page at both `1280x800` and `853x600` (150% DPI equivalent), `Suspend` / `Revoke` / `History kept` actions fit without horizontal clipping or page overflow, and `375x812` mobile retained `#mobile-nav-drawer` with `0` horizontal overflow.
+- **UI consistency:** Tampered QR scan rendered `Invalid QR` badge in both Latest Scan Result and Recent Session Scans; `/events` filter reset button reads `Reset` and clears active query text; `/support` order selector displays ticket tier names (`VIP Pass`, `Standard Pass`).

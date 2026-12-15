@@ -1,0 +1,15 @@
+.theme {
+  --ah-paper: #f4f3f9;
+  --ah-panel: #ffffff;
+  --ah-ink: #20182f;
+  --ah-muted: #655e74;
+  --ah-line: #d8d3e2;
+  --ah-stage: #25173e;
+  --ah-stage-muted: #d1c7e4;
+  --ah-violet: #5a36cd;
+  --ah-violet-hover: #4627a7;
+  --ah-citron: #d9f76b;
+  --ah-focus: #8052e8;
+  --ah-body: "DM Sans", Arial, sans-serif;
+  --ah-heading: "Space Grotesk", Arial, sans-serif;
+}

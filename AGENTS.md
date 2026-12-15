@@ -10,6 +10,24 @@ Read and follow the approved baseline documents in `docs/`:
 4. `docs/04-api (1).md` (v1.1) & `docs/04-api-review.md` — HTTP contract, DTOs, error codes (§19), rate limits (§20).
 5. `docs/PROGRESS.md` — Current build phase, implemented components, and open decisions.
 
+Supporting evidence and local guidance:
+- `docs/ACCEPTANCE_REPORT.md` — Recorded browser journeys, findings, and remaining acceptance gaps.
+- `docs/CORE_INTEGRITY_AUDIT.md` (when present) — Transaction, payment, ticket, and check-in audit findings and remediation evidence.
+- `README.md`, package manifests and lockfiles, source, tests, and Git history — Setup, installed tooling, and implementation evidence.
+- `backend/AGENTS.md`, `backend/CLAUDE.md`, and relevant skills under `backend/.agents/skills/` or `backend/.claude/skills/` — Backend guidance. Check for applicable Antigravity/project rules before working in an area. Generic scaffold notes must be checked against the actual project; they do not authorize new integrations or override this agreement.
+
+## Durable Working Agreement
+
+- This is an existing, partially completed project inherited from Antigravity. Act as a senior full-stack implementation engineer under the external technical lead. Preserve working functionality and the approved architecture; do not restart, replace, or unnecessarily redesign it.
+- Inspect Git status, existing changes, relevant code, documentation, plans, audit reports, instructions, and history before changing an area. After onboarding, keep inspection and verification scoped to the current task. Expand only when dependencies or findings require it; do not repeat repository-wide onboarding for each task. Preserve user changes, including untracked work; do not overwrite, revert, or reformat unrelated files.
+- Use actual code and reproducible verification as evidence of implementation status. Historical progress and audit claims are not proof of current behavior. Approved baseline documents define intended behavior; report conflicts with code or other documents and seek the technical lead's decision for material product/business changes.
+- Work on one focused task at a time. Investigate the root cause before fixing it. For complex changes, present a concise implementation plan and wait for approval. Implement only the approved scope; an inspection-only request authorizes no application changes.
+- Preserve contextual role permissions, organization isolation, authentication, email verification, payment workflows, inventory rules, and QR validation. Prioritize backend authorization, tenant isolation, database integrity, transaction safety, and maintainability.
+- Follow existing architecture, naming, and clean-code conventions. Avoid hardcoded workarounds, unnecessary dependencies, unrelated refactoring, and overengineering.
+- After implementation, run relevant tests, builds, and verification checks. Distinguish checks executed now from historical results and untested assumptions; never claim functionality works without evidence. Inspect database-test setup before running it and verify the intended isolated test database.
+- Never expose secrets. Do not perform destructive database operations, commit, push, deploy, or otherwise change Git history without explicit authorization, even where older baseline checklists include a commit step.
+- Update existing documentation when meaningful decisions or milestones change; link to the authoritative rule instead of duplicating it. Keep communication concise and token-efficient. Stop at the requested checkpoint and wait for the next task.
+
 ## Non-Negotiable Architectural Rules
 
 - **Modular Monolith, One-Way Dependencies:**

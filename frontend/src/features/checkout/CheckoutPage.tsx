@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
 import { formatOrderStatus } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
@@ -12,12 +17,15 @@ import {
 } from '../events/events.formatters';
 import type { PublicTicketType } from '../events/events.types';
 import {
+  cancelPendingOrder,
   createCheckoutOrder,
+  fetchMyOrders,
   performPaymentRedirect,
   startOrderPayment,
 } from '../orders/orders.api';
-import styles from '../orders/Orders.module.css';
-import type { CheckoutOrder } from '../orders/orders.types';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './Checkout.module.css';
+import type { CheckoutOrder, OrderListItem } from '../orders/orders.types';
 import {
   getTierUnavailableReason,
   isTierOpenForSale,
@@ -53,7 +61,11 @@ export function CheckoutPage() {
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [startingPayment, setStartingPayment] = useState(false);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(
+    null,
+  );
   const [payError, setPayError] = useState<string | null>(null);
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<CheckoutOrder | null>(
     null,
   );
@@ -65,13 +77,27 @@ export function CheckoutPage() {
     retry: false,
   });
 
+  const pendingOrdersQuery = useQuery({
+    queryKey: ['orders', 'mine', 'event-pending', eventId],
+    queryFn: () =>
+      fetchMyOrders({
+        eventId,
+        status: 'PENDING_PAYMENT',
+        page: 1,
+        limit: 10,
+      }),
+    enabled: Boolean(eventId),
+    retry: false,
+  });
+
   useEffect(() => {
-    const intervalMs = confirmedOrder ? 1000 : 15_000;
+    const hasPendingList = (pendingOrdersQuery.data?.items.length ?? 0) > 0;
+    const intervalMs = confirmedOrder || hasPendingList ? 1000 : 15_000;
     const timer = window.setInterval(() => {
       setNowMs(Date.now());
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [confirmedOrder]);
+  }, [confirmedOrder, pendingOrdersQuery.data?.items.length]);
 
   const event = eventQuery.data;
   const ticketTypes = event?.ticketTypes ?? [];
@@ -79,8 +105,7 @@ export function CheckoutPage() {
     ? new Date(event.endTime).getTime() <= nowMs
     : false;
   const hasEligibleTier =
-    !eventEndedFromLoad &&
-    ticketTypes.some((t) => isTierOpenForSale(t, nowMs));
+    !eventEndedFromLoad && ticketTypes.some((t) => isTierOpenForSale(t, nowMs));
   const activeTier = selectActiveEligibleTier(
     ticketTypes,
     selectedTierId,
@@ -89,7 +114,7 @@ export function CheckoutPage() {
     eventEndedFromLoad,
   );
   const requestedTier = requestedTierId
-    ? ticketTypes.find((t) => t.id === requestedTierId) ?? null
+    ? (ticketTypes.find((t) => t.id === requestedTierId) ?? null)
     : null;
   const requestedTierUnavailableReason =
     requestedTier && !isTierOpenForSale(requestedTier, nowMs)
@@ -147,7 +172,8 @@ export function CheckoutPage() {
     const endedAtSubmit = new Date(event.endTime).getTime() <= submitNow;
     if (endedAtSubmit) {
       setSubmitError({
-        message: 'This event has already ended and is no longer accepting orders.',
+        message:
+          'This event has already ended and is no longer accepting orders.',
       });
       return;
     }
@@ -213,12 +239,18 @@ export function CheckoutPage() {
   }
 
   if (eventQuery.isLoading) {
-    return <div className={styles.card}>Loading checkout…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <div className={`${styles.card} ${styles.stateCard}`} role="status">
+          Loading checkout…
+        </div>
+      </section>
+    );
   }
 
   if (eventQuery.isError || !event) {
     return (
-      <section className={styles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link to="/events" className={styles.backLink}>
           ← Back to Events
         </Link>
@@ -236,8 +268,9 @@ export function CheckoutPage() {
   }
 
   async function handleStartPayment(orderId: string) {
-    if (startingPayment) return;
+    if (startingPayment || cancellingOrderId) return;
     setPayError(null);
+    setRecoveryNotice(null);
     setStartingPayment(true);
     try {
       const response = await startOrderPayment(orderId);
@@ -245,31 +278,80 @@ export function CheckoutPage() {
       performPaymentRedirect(response.redirect, (to) => navigate(to));
     } catch (error) {
       setPayError(parseApiError(error).message);
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
       setStartingPayment(false);
     }
   }
 
+  async function handleCancelOrder(orderId: string, clearConfirmed = false) {
+    if (cancellingOrderId || startingPayment) return;
+    setPayError(null);
+    setRecoveryNotice(null);
+    setCancellingOrderId(orderId);
+    try {
+      await cancelPendingOrder(orderId);
+      if (clearConfirmed) {
+        setConfirmedOrder(null);
+      }
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
+      setRecoveryNotice(
+        'Your previous unpaid pending order was cancelled. You can now submit a new order.',
+      );
+    } catch (error) {
+      setPayError(parseApiError(error).message);
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
+    } finally {
+      setCancellingOrderId(null);
+    }
+  }
+
+  const eventPendingOrders: OrderListItem[] =
+    pendingOrdersQuery.data?.items ?? [];
+  const recoverablePendingOrders = eventPendingOrders.filter(
+    (item) =>
+      item.status === 'PENDING_PAYMENT' &&
+      item.paymentStatus === null &&
+      new Date(item.expiresAt).getTime() > nowMs,
+  );
+  const verifyingPendingOrders = eventPendingOrders.filter(
+    (item) =>
+      item.status === 'PENDING_PAYMENT' &&
+      (item.paymentStatus === 'INITIATED' || item.paymentStatus === 'PENDING'),
+  );
+
   if (confirmedOrder) {
     const orderExpired = new Date(confirmedOrder.expiresAt).getTime() <= nowMs;
+    const matchedPending = eventPendingOrders.find(
+      (item) => item.id === confirmedOrder.id,
+    );
+    const paymentStarted =
+      matchedPending?.paymentStatus === 'INITIATED' ||
+      matchedPending?.paymentStatus === 'PENDING';
     return (
-      <section className={styles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link to={`/events/${event.id}`} className={styles.backLink}>
           ← Back to Event Details
         </Link>
 
-        <div>
+        <header className={styles.checkoutHeading}>
           <span className={styles.kicker}>ORDER CONFIRMATION</span>
           <h1 className={styles.title}>{confirmedOrder.event.title}</h1>
           <p className={styles.subtitle}>
             Review your server-calculated order details below.
           </p>
-        </div>
+        </header>
 
-        {confirmedOrder.reused ? (
+        {paymentStarted ? (
+          <AuthBanner
+            tone="info"
+            title="Payment Attempt Already In Progress"
+            message="A payment has already been initiated for this pending order and is awaiting verification. Check the order status page instead of starting a duplicate payment."
+          />
+        ) : confirmedOrder.reused ? (
           <AuthBanner
             tone="info"
             title="Existing Pending Order Reused"
-            message="You already had an active pending order for this ticket tier. Eventora kept its original quantity, price snapshot, expiry time, and attendee names."
+            message="You already had an active pending order for this ticket tier. Eventora kept its original quantity, price snapshot, expiry time, and attendee names. You can pay now or cancel it to start fresh."
           />
         ) : (
           <AuthBanner
@@ -324,10 +406,8 @@ export function CheckoutPage() {
             </dl>
 
             <div>
-              <h3 className={styles.sectionTitle} style={{ fontSize: '1.05rem' }}>
-                Attendee Names
-              </h3>
-              <ul className={styles.attendeeList} style={{ marginTop: '0.6rem' }}>
+              <h3 className={styles.subsectionTitle}>Attendee Names</h3>
+              <ul className={styles.attendeeList}>
                 {confirmedOrder.attendees.map((attendee) => (
                   <li key={attendee.seqNo} className={styles.attendeeItem}>
                     <span className={styles.mono}>#{attendee.seqNo}</span>
@@ -346,17 +426,40 @@ export function CheckoutPage() {
                 : 'Proceed to payment before the 15-minute checkout window ends. Tickets are issued immediately after verified payment confirmation.'}
             </p>
             {payError ? <AuthBanner tone="error" message={payError} /> : null}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-              {!orderExpired ? (
-                <button
-                  type="button"
-                  disabled={startingPayment}
-                  onClick={() => void handleStartPayment(confirmedOrder.id)}
+            <div className={styles.stack}>
+              {paymentStarted ? (
+                <Link
+                  to={`/orders/${confirmedOrder.id}`}
                   className={styles.primaryBtn}
                 >
-                  {startingPayment ? 'Starting Payment…' : 'Pay Now →'}
-                </button>
-              ) : null}
+                  Check Payment Status →
+                </Link>
+              ) : (
+                <>
+                  {!orderExpired ? (
+                    <button
+                      type="button"
+                      disabled={startingPayment || Boolean(cancellingOrderId)}
+                      onClick={() => void handleStartPayment(confirmedOrder.id)}
+                      className={styles.primaryBtn}
+                    >
+                      {startingPayment ? 'Starting Payment…' : 'Pay Now →'}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={Boolean(cancellingOrderId) || startingPayment}
+                    onClick={() =>
+                      void handleCancelOrder(confirmedOrder.id, true)
+                    }
+                    className={styles.secondaryBtn}
+                  >
+                    {cancellingOrderId === confirmedOrder.id
+                      ? 'Cancelling Order…'
+                      : 'Cancel Order & Start Fresh'}
+                  </button>
+                </>
+              )}
               <Link
                 to={`/orders/${confirmedOrder.id}`}
                 className={styles.secondaryBtn}
@@ -383,18 +486,18 @@ export function CheckoutPage() {
   const estimatedTotalPaisa = activeTier ? activeTier.pricePaisa * quantity : 0;
 
   return (
-    <section className={styles.page}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
       <Link to={`/events/${event.id}`} className={styles.backLink}>
         ← Back to {event.title}
       </Link>
 
-      <div>
+      <header className={styles.checkoutHeading}>
         <span className={styles.kicker}>TICKET CHECKOUT</span>
         <h1 className={styles.title}>{event.title}</h1>
         <p className={styles.subtitle}>
           {formatEventDateRange(event.startTime, event.endTime)} · {event.venue}
         </p>
-      </div>
+      </header>
 
       {eventEnded ? (
         <AuthBanner
@@ -416,8 +519,87 @@ export function CheckoutPage() {
         />
       ) : null}
 
+      {recoveryNotice ? (
+        <AuthBanner tone="success" message={recoveryNotice} />
+      ) : null}
+
+      {payError ? <AuthBanner tone="error" message={payError} /> : null}
+
+      {recoverablePendingOrders.length > 0 ? (
+        <div className={styles.card}>
+          <span className={styles.kicker}>RESUME OR CANCEL PENDING ORDER</span>
+          <h2 className={styles.sectionTitle}>
+            You Have an Unpaid Pending Order for This Event
+          </h2>
+          <p className={styles.muted}>
+            Resume payment using your existing order ID below, or cancel it
+            safely to change ticket tier, quantity, or attendee names.
+          </p>
+          <div className={styles.pendingList}>
+            {recoverablePendingOrders.map((pending) => {
+              const isCancelling = cancellingOrderId === pending.id;
+              return (
+                <div key={pending.id} className={styles.pendingItem}>
+                  <div>
+                    <strong>
+                      {pending.ticketType.name} · {pending.quantity}{' '}
+                      {pending.quantity === 1 ? 'ticket' : 'tickets'} ·{' '}
+                      {formatPricePkr(pending.totalAmountPaisa)}
+                    </strong>
+                    <div className={styles.helperText}>
+                      {formatExpiryCountdown(pending.expiresAt, nowMs)} · Order{' '}
+                      <span className={styles.mono}>{pending.id}</span>
+                    </div>
+                  </div>
+                  <div className={styles.pendingActions}>
+                    <button
+                      type="button"
+                      disabled={startingPayment || Boolean(cancellingOrderId)}
+                      onClick={() => void handleStartPayment(pending.id)}
+                      className={styles.primaryBtn}
+                    >
+                      {startingPayment ? 'Starting Payment…' : 'Pay Now →'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(cancellingOrderId) || startingPayment}
+                      onClick={() => void handleCancelOrder(pending.id)}
+                      className={styles.secondaryBtn}
+                    >
+                      {isCancelling ? 'Cancelling…' : 'Cancel Order'}
+                    </button>
+                    <Link
+                      to={`/orders/${pending.id}`}
+                      className={styles.secondaryBtn}
+                    >
+                      View
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {verifyingPendingOrders.length > 0 ? (
+        <AuthBanner
+          tone="info"
+          title="Payment Verification In Progress"
+          message="You have a pending order for this event whose payment attempt is already awaiting gateway verification. Check your order status instead of creating a duplicate order."
+          action={
+            <Link
+              to={`/orders/${verifyingPendingOrders[0]!.id}`}
+              className={styles.secondaryBtn}
+            >
+              Check Payment Status →
+            </Link>
+          }
+        />
+      ) : null}
+
       {submitError ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <div className={styles.stack}>
           <AuthBanner tone="error" message={submitError.message} />
           {submitError.blockingOrderId ? (
             <div>
@@ -432,10 +614,19 @@ export function CheckoutPage() {
         </div>
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className={styles.layoutGrid} noValidate>
-        <div className={styles.card}>
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        className={styles.layoutGrid}
+        noValidate
+      >
+        <div className={`${styles.card} ${styles.formCard}`}>
           <div>
-            <h2 className={styles.sectionTitle}>1. Select Ticket Type</h2>
+            <h2
+              id="checkout-ticket-type-heading"
+              className={styles.sectionTitle}
+            >
+              1. Select Ticket Type
+            </h2>
             <p className={styles.helperText}>
               One ticket type per order (1–10 tickets). Prices are calculated
               server-side.
@@ -443,9 +634,15 @@ export function CheckoutPage() {
           </div>
 
           {ticketTypes.length === 0 ? (
-            <p className={styles.muted}>No ticket types available for checkout.</p>
+            <p className={styles.muted}>
+              No ticket types available for checkout.
+            </p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div
+              className={styles.tierList}
+              role="radiogroup"
+              aria-labelledby="checkout-ticket-type-heading"
+            >
               {ticketTypes.map((tier) => {
                 const open = !eventEnded && isTierOpenForSale(tier, nowMs);
                 const selected = activeTier?.id === tier.id;
@@ -461,7 +658,7 @@ export function CheckoutPage() {
                       selected ? styles.tierOptionSelected : ''
                     } ${!open ? styles.tierOptionDisabled : ''}`}
                   >
-                    <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'flex-start' }}>
+                    <div className={styles.tierMain}>
                       <input
                         type="radio"
                         name="ticketType"
@@ -475,7 +672,7 @@ export function CheckoutPage() {
                         <div className={styles.helperText}>
                           {open
                             ? `${tier.available} remaining`
-                            : unavailableReason ?? 'Unavailable'}
+                            : (unavailableReason ?? 'Unavailable')}
                         </div>
                       </div>
                     </div>
@@ -495,7 +692,9 @@ export function CheckoutPage() {
             <select
               id="checkout-qty"
               value={quantity}
-              disabled={submitting || !activeTier || !selectedTierOpen || eventEnded}
+              disabled={
+                submitting || !activeTier || !selectedTierOpen || eventEnded
+              }
               onChange={(e) =>
                 handleQuantityChange(Number.parseInt(e.target.value, 10))
               }
@@ -514,7 +713,7 @@ export function CheckoutPage() {
           <div className={styles.form}>
             <div>
               <h2 className={styles.sectionTitle}>3. Attendee Names</h2>
-              <p className={styles.helperText}>
+              <p id="checkout-attendee-help" className={styles.helperText}>
                 Enter one full name per ticket ({quantity} required). No CNIC or
                 ID number is collected.
               </p>
@@ -533,7 +732,15 @@ export function CheckoutPage() {
                   type="text"
                   maxLength={100}
                   placeholder="Full name (2–100 chars)"
-                  disabled={submitting || !activeTier || !selectedTierOpen || eventEnded}
+                  aria-invalid={!!fieldErrors[`attendee_${idx}`]}
+                  aria-describedby={
+                    fieldErrors[`attendee_${idx}`]
+                      ? `attendee-error-${idx}`
+                      : 'checkout-attendee-help'
+                  }
+                  disabled={
+                    submitting || !activeTier || !selectedTierOpen || eventEnded
+                  }
                   value={attendeeNames[idx] ?? ''}
                   onChange={(e) => handleAttendeeChange(idx, e.target.value)}
                   className={`${styles.input} ${
@@ -541,7 +748,11 @@ export function CheckoutPage() {
                   }`}
                 />
                 {fieldErrors[`attendee_${idx}`] ? (
-                  <span className={styles.fieldError}>
+                  <span
+                    id={`attendee-error-${idx}`}
+                    className={styles.fieldError}
+                    role="alert"
+                  >
                     {fieldErrors[`attendee_${idx}`]}
                   </span>
                 ) : null}

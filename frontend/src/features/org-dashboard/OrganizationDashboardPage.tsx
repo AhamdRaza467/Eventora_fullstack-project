@@ -21,7 +21,9 @@ import {
   type AddOrgAdminFormValues,
   addOrgAdminSchema,
 } from './organizations.schemas';
-import styles from './Organizations.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import { OrganizationLoading } from './OrganizationLoading';
+import styles from './OrganizationManagement.module.css';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-PK', {
@@ -110,12 +112,16 @@ export function OrganizationDashboardPage() {
   }
 
   if (orgQuery.isLoading) {
-    return <div className={styles.card}>Loading organization workspace…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <OrganizationLoading message="Loading organization workspace…" />
+      </section>
+    );
   }
 
   if (orgQuery.isError) {
     return (
-      <section className={styles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link to="/organizations" className={styles.backLink}>
           ← Back to My Organizations
         </Link>
@@ -141,21 +147,13 @@ export function OrganizationDashboardPage() {
     : 1;
 
   return (
-    <section className={styles.page}>
-      <div className={styles.headerRow}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <header className={`${styles.headerRow} ${styles.pageHeading}`}>
         <div>
           <Link to="/organizations" className={styles.backLink}>
             ← All Organizations
           </Link>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem',
-              flexWrap: 'wrap',
-              marginTop: '0.5rem',
-            }}
-          >
+          <div className={styles.workspaceTitle}>
             <h1 className={styles.title}>{org.name}</h1>
             <span
               className={
@@ -176,9 +174,12 @@ export function OrganizationDashboardPage() {
         <Link to={`/o/${org.slug}`} className={styles.secondaryBtn}>
           View Public Page
         </Link>
-      </div>
+      </header>
 
-      <nav className={styles.workspaceToolbar} aria-label="Organization workspace actions">
+      <nav
+        className={styles.workspaceToolbar}
+        aria-label="Organization workspace actions"
+      >
         <div className={styles.workspaceActions}>
           <Link
             to={`/organizations/${org.id}/events`}
@@ -253,7 +254,9 @@ export function OrganizationDashboardPage() {
 
       <div className={styles.card}>
         <div>
-          <h2 className={styles.sectionTitle}>Sales &amp; Attendance Statistics</h2>
+          <h2 className={styles.sectionTitle}>
+            Sales &amp; Attendance Statistics
+          </h2>
           <p className={styles.helperText}>
             Aggregated across all events owned by {org.name}.
           </p>
@@ -267,37 +270,37 @@ export function OrganizationDashboardPage() {
           <div className={styles.statGrid}>
             <div className={styles.statCell}>
               <div className={styles.helperText}>Events</div>
-              <strong style={{ fontSize: '1.15rem' }}>
+              <strong className={styles.statValue}>
                 {statsQuery.data.eventsCount}
               </strong>
             </div>
             <div className={styles.statCell}>
               <div className={styles.helperText}>Paid Revenue</div>
-              <strong style={{ fontSize: '1.15rem' }}>
+              <strong className={styles.statValue}>
                 {formatPricePkr(statsQuery.data.revenuePaisa)}
               </strong>
             </div>
             <div className={styles.statCell}>
               <div className={styles.helperText}>Tickets Sold</div>
-              <strong style={{ fontSize: '1.15rem' }}>
+              <strong className={styles.statValue}>
                 {statsQuery.data.ticketsSold}
               </strong>
             </div>
             <div className={styles.statCell}>
               <div className={styles.helperText}>Checked In / Valid</div>
-              <strong style={{ fontSize: '1.15rem' }}>
+              <strong className={styles.statValue}>
                 {statsQuery.data.checkedIn} / {statsQuery.data.validTickets}
               </strong>
             </div>
             <div className={styles.statCell}>
               <div className={styles.helperText}>Attendance Rate</div>
-              <strong style={{ fontSize: '1.15rem' }}>
+              <strong className={styles.statValue}>
                 {statsQuery.data.attendanceRate.toFixed(2)}%
               </strong>
             </div>
           </div>
         ) : (
-          <p className={styles.descText}>Loading organization statistics…</p>
+          <OrganizationLoading message="Loading organization statistics…" />
         )}
       </div>
 
@@ -323,16 +326,24 @@ export function OrganizationDashboardPage() {
               message={parseApiError(membersQuery.error).message}
             />
           ) : membersQuery.isLoading ? (
-            <p className={styles.descText}>Loading admin members…</p>
+            <OrganizationLoading message="Loading admin members…" />
           ) : (
-            <div className={styles.tableWrap}>
+            <div
+              className={styles.tableWrap}
+              tabIndex={0}
+              role="region"
+              aria-label="Organization admins table, scroll for more columns"
+            >
               <table className={styles.table}>
+                <caption className={styles.srOnly}>
+                  Organization admin members
+                </caption>
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Role</th>
-                    <th>Added</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Added</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -360,7 +371,7 @@ export function OrganizationDashboardPage() {
               <span className={styles.slugText}>
                 Page {membersMeta.page} of {totalMemberPages}
               </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className={styles.headerActions}>
                 <button
                   type="button"
                   className={styles.secondaryBtn}
@@ -387,20 +398,18 @@ export function OrganizationDashboardPage() {
         <form
           onSubmit={handleSubmit(onAddAdmin)}
           className={`${styles.card} ${styles.form}`}
+          aria-busy={isSubmitting}
           noValidate
         >
           <div>
             <h2 className={styles.sectionTitle}>Add Organization Admin</h2>
-            <p className={styles.helperText}>
+            <p id="add-admin-help" className={styles.helperText}>
               Enter the email of an existing, active Eventora account.
             </p>
           </div>
 
           {addFeedback ? (
-            <AuthBanner
-              tone={addFeedback.tone}
-              message={addFeedback.message}
-            />
+            <AuthBanner tone={addFeedback.tone} message={addFeedback.message} />
           ) : null}
 
           <div className={styles.field}>
@@ -413,11 +422,22 @@ export function OrganizationDashboardPage() {
               placeholder="member@example.com"
               disabled={isSubmitting}
               aria-invalid={errors.email ? 'true' : undefined}
+              aria-describedby={
+                errors.email
+                  ? 'add-admin-help add-admin-error'
+                  : 'add-admin-help'
+              }
               className={`${styles.input} ${errors.email ? styles.inputInvalid : ''}`}
               {...register('email')}
             />
             {errors.email ? (
-              <span className={styles.fieldError}>{errors.email.message}</span>
+              <span
+                id="add-admin-error"
+                className={styles.fieldError}
+                role="alert"
+              >
+                {errors.email.message}
+              </span>
             ) : null}
           </div>
 
