@@ -126,7 +126,7 @@ describe('PaymentsService', () => {
     }
   });
 
-  it('handles AMOUNT_MISMATCH without modifying payment and moves order to REVIEW_REQUIRED', async () => {
+  it('handles AMOUNT_MISMATCH without marking payment SUCCESSFUL, suppresses duplicate notifications on retries, and rolls back mid-transaction failures cleanly', async () => {
     const expiresAt = new Date('2027-01-01T12:15:00.000Z');
     dataSource.query.mockResolvedValueOnce([
       { payment_id: paymentId, order_id: orderId, event_id: eventId },
@@ -152,6 +152,7 @@ describe('PaymentsService', () => {
           user_id: userId,
           event_id: eventId,
           status: OrderStatus.PENDING_PAYMENT,
+          review_reason: null,
           currency: 'PKR',
           total_amount_paisa: 300000,
           expires_at: expiresAt,
@@ -162,6 +163,7 @@ describe('PaymentsService', () => {
           db_now: new Date('2027-01-01T12:05:00.000Z'),
         },
       ])
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
 
     const res = await service.applyProviderResult(
@@ -180,10 +182,136 @@ describe('PaymentsService', () => {
       orderStatus: OrderStatus.REVIEW_REQUIRED,
     });
     expect(ticketsService.issueTicketsForOrder).not.toHaveBeenCalled();
+    expect(notificationsService.notifyUsers).toHaveBeenCalledTimes(1);
+    expect(notificationsService.notifyOrgAdmins).toHaveBeenCalledTimes(1);
     expect(manager.query).toHaveBeenCalledWith(
-      expect.stringContaining('SET status = $1'),
+      expect.stringContaining('UPDATE public.payments'),
+      [
+        null,
+        expect.stringContaining('Amount/currency/reference mismatch'),
+        expect.stringContaining('"verifiedMismatch"'),
+        paymentId,
+      ],
+    );
+    expect(manager.query).toHaveBeenCalledWith(
+      expect.stringContaining('UPDATE public.orders'),
       [OrderStatus.REVIEW_REQUIRED, ReviewReason.AMOUNT_MISMATCH, orderId],
     );
+
+    // Reconciliation retry on existing AMOUNT_MISMATCH stays idempotent and emits zero duplicate notifications
+    notificationsService.notifyUsers.mockClear();
+    notificationsService.notifyOrgAdmins.mockClear();
+    dataSource.query.mockResolvedValueOnce([
+      { payment_id: paymentId, order_id: orderId, event_id: eventId },
+    ]);
+    manager.query
+      .mockResolvedValueOnce([
+        {
+          id: paymentId,
+          order_id: orderId,
+          provider: PaymentProviderCode.MOCK,
+          merchant_ref: 'EV-123',
+          provider_ref: null,
+          amount_paisa: 300000,
+          currency: 'PKR',
+          status: PaymentStatus.INITIATED,
+          provider_paid_at: null,
+          verified_at: null,
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: orderId,
+          user_id: userId,
+          event_id: eventId,
+          status: OrderStatus.REVIEW_REQUIRED,
+          review_reason: ReviewReason.AMOUNT_MISMATCH,
+          currency: 'PKR',
+          total_amount_paisa: 300000,
+          expires_at: expiresAt,
+          ticket_type_id: ticketTypeId,
+          quantity: 2,
+          event_title: 'Summit',
+          organization_id: orgId,
+          db_now: new Date('2027-01-01T12:10:00.000Z'),
+        },
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+
+    const retryRes = await service.applyProviderResult(
+      paymentId,
+      {
+        status: NormalizedProviderStatus.SUCCESSFUL,
+        merchantReference: 'EV-123',
+        amountPaisa: 100,
+        currency: 'PKR',
+      },
+      'RECONCILIATION_JOB',
+    );
+    expect(retryRes).toEqual({
+      paymentStatus: PaymentStatus.INITIATED,
+      orderStatus: OrderStatus.REVIEW_REQUIRED,
+    });
+    expect(notificationsService.notifyUsers).not.toHaveBeenCalled();
+    expect(notificationsService.notifyOrgAdmins).not.toHaveBeenCalled();
+
+    // Mid-transaction error aborts cleanly without firing post-commit notifications
+    dataSource.query.mockResolvedValueOnce([
+      { payment_id: paymentId, order_id: orderId, event_id: eventId },
+    ]);
+    manager.query
+      .mockResolvedValueOnce([
+        {
+          id: paymentId,
+          order_id: orderId,
+          provider: PaymentProviderCode.MOCK,
+          merchant_ref: 'EV-123',
+          provider_ref: null,
+          amount_paisa: 300000,
+          currency: 'PKR',
+          status: PaymentStatus.INITIATED,
+          provider_paid_at: null,
+          verified_at: null,
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: orderId,
+          user_id: userId,
+          event_id: eventId,
+          status: OrderStatus.PENDING_PAYMENT,
+          review_reason: null,
+          currency: 'PKR',
+          total_amount_paisa: 300000,
+          expires_at: expiresAt,
+          ticket_type_id: ticketTypeId,
+          quantity: 2,
+          event_title: 'Summit',
+          organization_id: orgId,
+          db_now: new Date('2027-01-01T12:05:00.000Z'),
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    ticketsService.issueTicketsForOrder.mockRejectedValueOnce(
+      new Error('Simulated DB error'),
+    );
+
+    await expect(
+      service.applyProviderResult(
+        paymentId,
+        {
+          status: NormalizedProviderStatus.SUCCESSFUL,
+          merchantReference: 'EV-123',
+          amountPaisa: 300000,
+          currency: 'PKR',
+          providerPaidAt: '2027-01-01T12:04:00.000Z',
+        },
+        'CALLBACK',
+      ),
+    ).rejects.toThrow('Simulated DB error');
+    expect(notificationsService.notifyUsers).not.toHaveBeenCalled();
+    expect(notificationsService.notifyOrgAdmins).not.toHaveBeenCalled();
   });
 
   it('returns stored result idempotently if payment is already SUCCESSFUL', async () => {

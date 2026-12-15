@@ -2,7 +2,9 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
+  Param,
   Post,
   Query,
   Res,
@@ -22,10 +24,13 @@ import {
   ok,
   type ApiSuccessEnvelope,
 } from '../common/interfaces/api-response.interface.js';
+import { ParseUuidV4Pipe } from '../common/pipes/parse-uuid-v4.pipe.js';
+import { EmptyBodyDto } from '../events/dto/empty-body.dto.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { ListOrdersQueryDto } from './dto/list-orders-query.dto.js';
 import {
   CheckoutOrderDto,
+  OrderDetailDto,
   OrderListItemDto,
 } from './dto/order-views.dto.js';
 import { OrdersService } from './orders.service.js';
@@ -62,5 +67,24 @@ export class OrdersController {
   ): Promise<ApiSuccessEnvelope<OrderListItemDto[]>> {
     const result = await this.ordersService.listMyOrders(user.id, query);
     return ok(result.items, result.meta);
+  }
+
+  @Post(':orderId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Safely abandon an unpaid PENDING_PAYMENT order when no payment attempt exists',
+  })
+  @ApiOkResponse({ type: OrderDetailDto })
+  async cancelPendingOrder(
+    @CurrentUser() user: ActiveUser,
+    @Param('orderId', ParseUuidV4Pipe) orderId: string,
+    @Body() _body: EmptyBodyDto,
+  ): Promise<ApiSuccessEnvelope<OrderDetailDto>> {
+    const data = await this.ordersService.cancelUnpaidPendingOrder(
+      user.id,
+      orderId,
+    );
+    return ok(data);
   }
 }

@@ -227,6 +227,25 @@ describe('JazzCashProvider', () => {
           }),
         ),
       ).toThrow(/merchant/i);
+
+      expect(() =>
+        provider.verifyCallback(
+          sign({
+            pp_TxnRefNo: 'T1',
+            pp_ResponseCode: '000',
+          }),
+        ),
+      ).toThrow(/merchant/i);
+
+      expect(() =>
+        provider.verifyCallback(
+          sign({
+            pp_MerchantID: '   ',
+            pp_TxnRefNo: 'T1',
+            pp_ResponseCode: '000',
+          }),
+        ),
+      ).toThrow(/merchant/i);
     });
   });
 

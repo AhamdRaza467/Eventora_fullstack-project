@@ -25,6 +25,8 @@ export interface AppConfiguration {
     ingressThrottleLimit: number;
   };
   mail: {
+    provider: 'smtp' | 'resend';
+    resendApiKey: string;
     host: string;
     port: number;
     user: string;
@@ -71,6 +73,14 @@ export default (): AppConfiguration => ({
     ),
   },
   mail: {
+    provider: (() => {
+      const explicit = (process.env.MAIL_PROVIDER ?? '').trim().toLowerCase();
+      if (explicit === 'resend' || explicit === 'smtp') {
+        return explicit;
+      }
+      return (process.env.RESEND_API_KEY ?? '').trim() ? 'resend' : 'smtp';
+    })(),
+    resendApiKey: (process.env.RESEND_API_KEY ?? '').trim(),
     host: process.env.SMTP_HOST ?? 'localhost',
     port: Number.parseInt(process.env.SMTP_PORT ?? '1025', 10),
     user: process.env.SMTP_USER ?? '',

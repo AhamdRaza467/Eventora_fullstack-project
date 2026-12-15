@@ -2,9 +2,21 @@ import { validateEnvironment } from './env.validation.js';
 
 function createValidEnv(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   const nodeEnv = overrides.NODE_ENV ?? 'development';
-  const prodMailDefaults =
+  const prodDefaults =
     nodeEnv === 'production'
-      ? { SMTP_USER: 'smtp-user', SMTP_PASS: 'smtp-pass' }
+      ? {
+          SMTP_USER: 'smtp-user',
+          SMTP_PASS: 'smtp-pass',
+          PAYMENT_PROVIDER: 'jazzcash',
+          JAZZCASH_MERCHANT_ID: 'MC_PROD_01',
+          JAZZCASH_PASSWORD: 'prod-gateway-password',
+          JAZZCASH_INTEGRITY_SALT: 'prod-integrity-salt-secret',
+          JAZZCASH_RETURN_URL: 'https://api.eventora.pk/api/v1/payments/jazzcash/return',
+          JAZZCASH_CHECKOUT_URL:
+            'https://payments.jazzcash.com.pk/CustomerPortal/transactionizer/DoTransaction',
+          JAZZCASH_INQUIRY_URL:
+            'https://payments.jazzcash.com.pk/ApplicationAPI/API/PaymentInquiry/Inquire',
+        }
       : {};
 
   return {
@@ -26,7 +38,7 @@ function createValidEnv(overrides: Record<string, unknown> = {}): Record<string,
     SMTP_USER: '',
     SMTP_PASS: '',
     MAIL_FROM: 'noreply@eventora.local',
-    ...prodMailDefaults,
+    ...prodDefaults,
     ...overrides,
   };
 }
@@ -173,6 +185,7 @@ describe('validateEnvironment', () => {
         createValidEnv({
           NODE_ENV: 'production',
           PAYMENT_PROVIDER: 'jazzcash',
+          JAZZCASH_MERCHANT_ID: '',
         }),
       ),
     ).toThrow(/JAZZCASH_MERCHANT_ID/);
@@ -198,5 +211,69 @@ describe('validateEnvironment', () => {
         'https://payments.jazzcash.com.pk/ApplicationAPI/API/PaymentInquiry/Inquire',
     });
     expect(validateEnvironment(validProdJazzCash)).toBe(validProdJazzCash);
+  });
+
+  it('rejects PAYMENT_PROVIDER=mock (explicit or omitted default) in production while allowing it in development and test', () => {
+    expect(() =>
+      validateEnvironment(
+        createValidEnv({
+          NODE_ENV: 'production',
+          PAYMENT_PROVIDER: 'mock',
+        }),
+      ),
+    ).toThrow(/PAYMENT_PROVIDER=mock is not allowed in production/);
+
+    const omittedProdEnv = createValidEnv({ NODE_ENV: 'production' });
+    delete omittedProdEnv.PAYMENT_PROVIDER;
+    expect(() => validateEnvironment(omittedProdEnv)).toThrow(
+      /PAYMENT_PROVIDER=mock is not allowed in production/,
+    );
+
+    const devMock = createValidEnv({ NODE_ENV: 'development', PAYMENT_PROVIDER: 'mock' });
+    expect(validateEnvironment(devMock)).toBe(devMock);
+
+    const testOmitted = createValidEnv({ NODE_ENV: 'test' });
+    delete testOmitted.PAYMENT_PROVIDER;
+    expect(validateEnvironment(testOmitted)).toBe(testOmitted);
+  });
+
+  it('validates MAIL_PROVIDER and RESEND_API_KEY configuration in development and production', () => {
+    const prodResend = createValidEnv({
+      NODE_ENV: 'production',
+      MAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 're_valid_prod_key_123456',
+      MAIL_FROM: 'onboarding@resend.dev',
+      SMTP_HOST: '',
+      SMTP_PORT: '',
+      SMTP_USER: '',
+      SMTP_PASS: '',
+    });
+    expect(validateEnvironment(prodResend)).toBe(prodResend);
+
+    expect(() =>
+      validateEnvironment(
+        createValidEnv({
+          MAIL_PROVIDER: 'sendgrid',
+        }),
+      ),
+    ).toThrow(/MAIL_PROVIDER/);
+
+    expect(() =>
+      validateEnvironment(
+        createValidEnv({
+          MAIL_PROVIDER: 'resend',
+          RESEND_API_KEY: '',
+        }),
+      ),
+    ).toThrow(/RESEND_API_KEY/);
+
+    expect(() =>
+      validateEnvironment(
+        createValidEnv({
+          MAIL_PROVIDER: 'resend',
+          RESEND_API_KEY: 'CHANGE_ME_RESEND_API_KEY',
+        }),
+      ),
+    ).toThrow(/Invalid RESEND_API_KEY/);
   });
 });

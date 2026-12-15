@@ -343,6 +343,25 @@ describe('JazzCashProvider & Endpoints PostgreSQL Integration (e2e)', () => {
         expect(res.body.error).toBe(ErrorCode.VALIDATION_FAILED);
       });
 
+    // 1b. Signed callback missing pp_MerchantID must also be rejected (400 / unverified)
+    const missingMerchantFields: Record<string, string> = {
+      pp_TxnRefNo: merchantReference,
+      pp_Amount: '300000',
+      pp_TxnCurrency: 'PKR',
+      pp_ResponseCode: '000',
+    };
+    missingMerchantFields.pp_SecureHash = computeJazzCashSecureHash(
+      missingMerchantFields,
+      testSalt,
+    );
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/jazzcash/ipn')
+      .send(missingMerchantFields)
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.error).toBe(ErrorCode.VALIDATION_FAILED);
+      });
+
     // 2. Tampered browser return redirects safely without confirming payment
     const badReturnRes = await request(app.getHttpServer())
       .post('/api/v1/payments/jazzcash/return')

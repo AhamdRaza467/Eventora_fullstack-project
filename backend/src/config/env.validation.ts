@@ -102,19 +102,39 @@ function validateMailConfig(
   config: Record<string, unknown>,
   nodeEnv: string,
 ): void {
-  assertNonEmptyString(config, 'SMTP_HOST');
-
-  const smtpPortRaw = assertNonEmptyString(config, 'SMTP_PORT');
-  const smtpPort = Number(smtpPortRaw);
-  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
-    throw new Error(`Invalid SMTP_PORT: ${smtpPortRaw}`);
+  const resendApiKey = readString(config.RESEND_API_KEY).trim();
+  const explicitProvider = readString(config.MAIL_PROVIDER).trim().toLowerCase();
+  if (explicitProvider && !['smtp', 'resend'].includes(explicitProvider)) {
+    throw new Error(`Invalid MAIL_PROVIDER: ${explicitProvider}`);
   }
+  const mailProvider: 'smtp' | 'resend' =
+    explicitProvider === 'resend' || explicitProvider === 'smtp'
+      ? (explicitProvider as 'smtp' | 'resend')
+      : resendApiKey
+        ? 'resend'
+        : 'smtp';
 
   const mailFrom = assertNonEmptyString(config, 'MAIL_FROM');
   if (!isValidMailFrom(mailFrom)) {
     throw new Error(
       'Invalid MAIL_FROM: must be a valid email address or "Display Name <email>"',
     );
+  }
+
+  if (mailProvider === 'resend') {
+    const key = assertNonEmptyString(config, 'RESEND_API_KEY');
+    if (key.startsWith('CHANGE_ME') || key.length < 10 || /\s/.test(key)) {
+      throw new Error('Invalid RESEND_API_KEY: must be a valid non-placeholder API key');
+    }
+    return;
+  }
+
+  assertNonEmptyString(config, 'SMTP_HOST');
+
+  const smtpPortRaw = assertNonEmptyString(config, 'SMTP_PORT');
+  const smtpPort = Number(smtpPortRaw);
+  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+    throw new Error(`Invalid SMTP_PORT: ${smtpPortRaw}`);
   }
 
   const smtpUser = readString(config.SMTP_USER).trim();
@@ -153,9 +173,14 @@ export function validateEnvironment(
     }
   }
 
-  const paymentProvider = readString(config.PAYMENT_PROVIDER, 'mock');
+  const paymentProvider = readString(config.PAYMENT_PROVIDER, 'mock').trim() || 'mock';
   if (!['mock', 'jazzcash'].includes(paymentProvider)) {
     throw new Error(`Invalid PAYMENT_PROVIDER: ${paymentProvider}`);
+  }
+  if (nodeEnv === 'production' && paymentProvider === 'mock') {
+    throw new Error(
+      'PAYMENT_PROVIDER=mock is not allowed in production; configure PAYMENT_PROVIDER=jazzcash',
+    );
   }
 
   for (const urlKey of [

@@ -8,7 +8,7 @@ import {
   EventsService,
 } from '../events/events.service.js';
 import { OrganizationStatus } from '../organizations/organizations.enums.js';
-import { OrderStatus } from './orders.enums.js';
+import { OrderStatus, PaymentStatus } from './orders.enums.js';
 import { OrdersService } from './orders.service.js';
 
 describe('OrdersService', () => {
@@ -24,6 +24,7 @@ describe('OrdersService', () => {
   };
   let eventsService: {
     lockAndReadCheckoutContext: ReturnType<typeof vi.fn>;
+    lockEventStatusForShare: ReturnType<typeof vi.fn>;
   };
   let service: OrdersService;
 
@@ -58,6 +59,7 @@ describe('OrdersService', () => {
     };
     eventsService = {
       lockAndReadCheckoutContext: vi.fn().mockResolvedValue(baseContext()),
+      lockEventStatusForShare: vi.fn().mockResolvedValue(EventStatus.PUBLISHED),
     };
     service = new OrdersService(
       dataSource as unknown as DataSource,
@@ -202,5 +204,102 @@ describe('OrdersService', () => {
     expect(res.order.unitPricePaisa).toBe(120000);
     expect(res.order.totalAmountPaisa).toBe(120000);
     expect(res.order.attendees).toEqual([{ seqNo: 1, name: 'Original Guest' }]);
+  });
+
+  it('cancels an unpaid PENDING_PAYMENT order to EXPIRED when zero payment rows exist', async () => {
+    manager.query
+      .mockResolvedValueOnce([{ event_id: eventId }])
+      .mockResolvedValueOnce([{ exists: true }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: orderId, status: OrderStatus.PENDING_PAYMENT }])
+      .mockResolvedValueOnce([[{ id: orderId }], 1])
+      .mockResolvedValueOnce([
+        {
+          id: orderId,
+          status: OrderStatus.EXPIRED,
+          currency: 'PKR',
+          total_amount_paisa: '120000',
+          expires_at: new Date('2027-01-01T00:15:00.000Z'),
+          paid_at: null,
+          created_at: new Date('2027-01-01T00:00:00.000Z'),
+          event_id: eventId,
+          event_title: 'Test Conf',
+          event_start_time: new Date('2027-02-01T10:00:00.000Z'),
+          event_end_time: new Date('2027-02-01T18:00:00.000Z'),
+          event_venue: 'Main Hall',
+          event_status: EventStatus.PUBLISHED,
+          ticket_type_id: ticketTypeId,
+          ticket_type_name: 'General',
+          order_item_id: 'item-1',
+          quantity: 1,
+          unit_price_paisa: '120000',
+        },
+      ])
+      .mockResolvedValueOnce([{ seq_no: 1, attendee_name: 'Ada Lovelace' }]);
+
+    const res = await service.cancelUnpaidPendingOrder(userId, orderId);
+
+    expect(eventsService.lockEventStatusForShare).toHaveBeenCalledWith(
+      eventId,
+      manager,
+    );
+    expect(res.status).toBe(OrderStatus.EXPIRED);
+    expect(res.payment).toBeNull();
+    expect(res.attendees).toEqual([{ seqNo: 1, name: 'Ada Lovelace' }]);
+  });
+
+  it('rejects cancellation with 409 PAYMENT_STILL_PENDING when payment is INITIATED or PENDING', async () => {
+    for (const paymentStatus of [PaymentStatus.INITIATED, PaymentStatus.PENDING]) {
+      manager.query
+        .mockResolvedValueOnce([{ event_id: eventId }])
+        .mockResolvedValueOnce([{ exists: true }])
+        .mockResolvedValueOnce([{ id: 'pay-1', status: paymentStatus }])
+        .mockResolvedValueOnce([{ id: orderId, status: OrderStatus.PENDING_PAYMENT }]);
+
+      let caught: AppException | undefined;
+      try {
+        await service.cancelUnpaidPendingOrder(userId, orderId);
+      } catch (err) {
+        caught = err as AppException;
+      }
+
+      expect(caught).toBeInstanceOf(AppException);
+      expect(caught?.getStatus()).toBe(HttpStatus.CONFLICT);
+      expect(caught?.errorCode).toBe(ErrorCode.PAYMENT_STILL_PENDING);
+    }
+  });
+
+  it('rejects cancellation with 409 INVALID_TRANSITION when order is already PAID', async () => {
+    manager.query
+      .mockResolvedValueOnce([{ event_id: eventId }])
+      .mockResolvedValueOnce([{ exists: true }])
+      .mockResolvedValueOnce([{ id: 'pay-1', status: PaymentStatus.SUCCESSFUL }])
+      .mockResolvedValueOnce([{ id: orderId, status: OrderStatus.PAID }]);
+
+    let caught: AppException | undefined;
+    try {
+      await service.cancelUnpaidPendingOrder(userId, orderId);
+    } catch (err) {
+      caught = err as AppException;
+    }
+
+    expect(caught).toBeInstanceOf(AppException);
+    expect(caught?.getStatus()).toBe(HttpStatus.CONFLICT);
+    expect(caught?.errorCode).toBe(ErrorCode.INVALID_TRANSITION);
+  });
+
+  it('throws 404 ORDER_NOT_FOUND when cancelling a missing or unowned order', async () => {
+    manager.query.mockResolvedValueOnce([]);
+
+    let caught: AppException | undefined;
+    try {
+      await service.cancelUnpaidPendingOrder(userId, orderId);
+    } catch (err) {
+      caught = err as AppException;
+    }
+
+    expect(caught).toBeInstanceOf(AppException);
+    expect(caught?.getStatus()).toBe(HttpStatus.NOT_FOUND);
+    expect(caught?.errorCode).toBe(ErrorCode.ORDER_NOT_FOUND);
   });
 });

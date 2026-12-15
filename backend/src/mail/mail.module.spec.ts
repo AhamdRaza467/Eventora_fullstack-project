@@ -3,12 +3,18 @@ import { Test } from '@nestjs/testing';
 import nodemailer from 'nodemailer';
 import { MAIL_TRANSPORT } from './mail.constants.js';
 import {
+  buildMailTransporter,
   buildSmtpTransportOptions,
   MailModule,
+  resolveMailProvider,
   SMTP_CONNECTION_TIMEOUT_MS,
   SMTP_GREETING_TIMEOUT_MS,
   SMTP_SOCKET_TIMEOUT_MS,
 } from './mail.module.js';
+import {
+  ResendDeliveryError,
+  ResendMailTransporter,
+} from './resend-mail.transporter.js';
 
 function createMockConfig(values: Record<string, unknown>): ConfigService {
   return {
@@ -108,5 +114,39 @@ describe('MailModule transport factory', () => {
         pass: 'trap-pass',
       },
     });
+  });
+
+  it('wires ResendMailTransporter when mail.provider=resend or RESEND_API_KEY is configured and rejects missing key', () => {
+    const resendConfig = createMockConfig({
+      'mail.provider': 'resend',
+      'mail.resendApiKey': 're_test_key_123456',
+      'mail.from': 'onboarding@resend.dev',
+    });
+    expect(resolveMailProvider(resendConfig)).toBe('resend');
+    expect(buildMailTransporter(resendConfig)).toBeInstanceOf(
+      ResendMailTransporter,
+    );
+
+    const inferredConfig = createMockConfig({
+      'mail.resendApiKey': 're_test_key_123456',
+    });
+    expect(resolveMailProvider(inferredConfig)).toBe('resend');
+    expect(buildMailTransporter(inferredConfig)).toBeInstanceOf(
+      ResendMailTransporter,
+    );
+
+    const explicitSmtpConfig = createMockConfig({
+      'mail.provider': 'smtp',
+      'mail.resendApiKey': 're_test_key_123456',
+    });
+    expect(resolveMailProvider(explicitSmtpConfig)).toBe('smtp');
+
+    const missingKeyConfig = createMockConfig({
+      'mail.provider': 'resend',
+      'mail.resendApiKey': '',
+    });
+    expect(() => buildMailTransporter(missingKeyConfig)).toThrow(
+      ResendDeliveryError,
+    );
   });
 });

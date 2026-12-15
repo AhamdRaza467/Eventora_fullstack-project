@@ -589,4 +589,87 @@ describe('OrdersModule PostgreSQL Integration (e2e)', () => {
         expect(res.body.error).toBe(ErrorCode.EVENT_NOT_AVAILABLE);
       });
   });
+
+  it('allows customer to cancel an unpaid PENDING_PAYMENT order while preserving history and releasing reuse', async () => {
+    const admin = await createAuthenticatedUser('canceladmin');
+    const customer = await createAuthenticatedUser('cancelcust');
+    const otherUser = await createAuthenticatedUser('cancelother');
+    const setup = await createPublishedEventWithTiers(admin.accessToken, 'cancel');
+
+    const createRes = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({
+        eventId: setup.eventId,
+        ticketTypeId: setup.standardId,
+        quantity: 2,
+        attendees: [{ name: 'First Attendee' }, { name: 'Second Attendee' }],
+      })
+      .expect(201);
+
+    const firstOrderId = createRes.body.data.id as string;
+
+    // Non-owner cannot cancel
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${firstOrderId}/cancel`)
+      .set('Authorization', `Bearer ${otherUser.accessToken}`)
+      .expect(404)
+      .expect((res) => {
+        expect(res.body.error).toBe(ErrorCode.ORDER_NOT_FOUND);
+      });
+
+    // Owner cancels unpaid PENDING_PAYMENT order -> 200 EXPIRED
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${firstOrderId}/cancel`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.id).toBe(firstOrderId);
+        expect(res.body.data.status).toBe(OrderStatus.EXPIRED);
+        expect(res.body.data.payment).toBeNull();
+        expect(res.body.data.attendees).toEqual([
+          { seqNo: 1, name: 'First Attendee' },
+          { seqNo: 2, name: 'Second Attendee' },
+        ]);
+      });
+
+    // Order history row, order_items, and order_attendees remain preserved in DB
+    const dbRows = (await dataSource.query(
+      `SELECT o.status, COUNT(*)::int AS attendee_count
+         FROM public.orders o
+         JOIN public.order_items oi ON oi.order_id = o.id
+         JOIN public.order_attendees oa ON oa.order_item_id = oi.id
+        WHERE o.id = $1
+        GROUP BY o.status`,
+      [firstOrderId],
+    )) as Array<{ status: OrderStatus; attendee_count: number }>;
+    expect(dbRows[0]).toEqual({
+      status: OrderStatus.EXPIRED,
+      attendee_count: 2,
+    });
+
+    // Re-cancelling EXPIRED order returns 409 INVALID_TRANSITION
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${firstOrderId}/cancel`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.error).toBe(ErrorCode.INVALID_TRANSITION);
+      });
+
+    // Pending-order reuse is now released -> new POST /orders creates a fresh order
+    const replacementRes = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({
+        eventId: setup.eventId,
+        ticketTypeId: setup.vipId,
+        quantity: 1,
+        attendees: [{ name: 'Fresh Order Attendee' }],
+      })
+      .expect(201);
+
+    expect(replacementRes.body.data.reused).toBe(false);
+    expect(replacementRes.body.data.id).not.toBe(firstOrderId);
+  });
 });

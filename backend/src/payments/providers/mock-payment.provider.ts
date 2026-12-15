@@ -61,9 +61,20 @@ export class MockPaymentProvider implements PaymentProvider {
     this.nextInitiateFailure = null;
   }
 
+  private assertNotProduction(): void {
+    if (this.configService.get<string>('nodeEnv') === 'production') {
+      throw new AppException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        ErrorCode.PAYMENT_PROVIDER_UNAVAILABLE,
+        'MockPaymentProvider is disabled in production.',
+      );
+    }
+  }
+
   async initiate(
     context: InitiatePaymentContext,
   ): Promise<PaymentRedirectData> {
+    this.assertNotProduction();
     if (this.nextInitiateFailure) {
       const err = this.nextInitiateFailure;
       this.nextInitiateFailure = null;
@@ -104,6 +115,7 @@ export class MockPaymentProvider implements PaymentProvider {
   }
 
   verifyCallback(payload: unknown): NormalizedProviderResult {
+    this.assertNotProduction();
     const dto = payload as MockCallbackDto;
     const expectedSig = this.signPayload(
       dto.merchantRef,

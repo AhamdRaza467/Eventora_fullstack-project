@@ -57,6 +57,7 @@ interface LockedOrderRow {
   user_id: string;
   event_id: string;
   status: OrderStatus;
+  review_reason: ReviewReason | null;
   currency: string;
   total_amount_paisa: number;
   expires_at: Date;
@@ -663,8 +664,9 @@ export class PaymentsService {
 
         // 3. Exclusive lock on order row
         const orderRows = (await manager.query(
-          `SELECT o.id, o.user_id, o.event_id, o.status, o.currency, o.total_amount_paisa,
-                  o.expires_at, oi.ticket_type_id, oi.quantity,
+          `SELECT o.id, o.user_id, o.event_id, o.status, o.review_reason,
+                  o.currency, o.total_amount_paisa, o.expires_at,
+                  oi.ticket_type_id, oi.quantity,
                   e.title AS event_title, e.organization_id, now() AS db_now
              FROM public.orders o
              JOIN public.order_items oi ON oi.order_id = o.id
@@ -870,9 +872,52 @@ export class PaymentsService {
       result.amountPaisa !== payment.amount_paisa ||
       result.currency !== payment.currency
     ) {
-      this.logger.warn(
-        `Payment amount/currency/reference mismatch detected for order ${order.id} (source=${source})`,
+      const alreadyAmountMismatchReview =
+        order.status === OrderStatus.REVIEW_REQUIRED &&
+        order.review_reason === ReviewReason.AMOUNT_MISMATCH;
+
+      if (!alreadyAmountMismatchReview || source === 'CALLBACK') {
+        this.logger.warn(
+          `Payment amount/currency/reference mismatch detected for order ${order.id} (source=${source})`,
+        );
+      }
+
+      const mismatchMessage =
+        `Amount/currency/reference mismatch: expected ${payment.currency} ${payment.amount_paisa} (${payment.merchant_ref}), received ${result.currency ?? 'unknown'} ${result.amountPaisa ?? 'unknown'} (${result.merchantReference}).`.slice(
+          0,
+          255,
+        );
+      const mismatchEvidencePayload = {
+        ...sanitizedPayload,
+        verifiedMismatch: {
+          expectedMerchantRef: payment.merchant_ref,
+          expectedAmountPaisa: payment.amount_paisa,
+          expectedCurrency: payment.currency,
+          receivedMerchantRef: result.merchantReference,
+          receivedAmountPaisa: result.amountPaisa ?? null,
+          receivedCurrency: result.currency ?? null,
+          providerReference: result.providerReference ?? null,
+          providerPaidAt: result.providerPaidAt ?? null,
+          source,
+        },
+      };
+
+      // Persist verified provider mismatch evidence without marking payment SUCCESSFUL (FR-PAY-18).
+      await manager.query(
+        `UPDATE public.payments
+            SET provider_ref = COALESCE($1, provider_ref),
+                last_checked_at = now(),
+                provider_message = $2,
+                last_provider_payload = $3::jsonb
+          WHERE id = $4`,
+        [
+          result.providerReference ?? null,
+          mismatchMessage,
+          JSON.stringify(mismatchEvidencePayload),
+          payment.id,
+        ],
       );
+
       await manager.query(
         `UPDATE public.orders
             SET status = $1,
@@ -885,14 +930,16 @@ export class PaymentsService {
       return {
         paymentStatus: payment.status,
         orderStatus: OrderStatus.REVIEW_REQUIRED,
-        notification: {
-          purchaserId: order.user_id,
-          organizationId: order.organization_id,
-          orderId: order.id,
-          eventTitle: order.event_title,
-          kind: 'ORDER_REVIEW_REQUIRED',
-          reviewReason: ReviewReason.AMOUNT_MISMATCH,
-        },
+        notification: alreadyAmountMismatchReview
+          ? null
+          : {
+              purchaserId: order.user_id,
+              organizationId: order.organization_id,
+              orderId: order.id,
+              eventTitle: order.event_title,
+              kind: 'ORDER_REVIEW_REQUIRED',
+              reviewReason: ReviewReason.AMOUNT_MISMATCH,
+            },
       };
     }
 
@@ -1368,21 +1415,51 @@ export class PaymentsService {
           manager,
         );
 
-        const orderRows = (await manager.query(
-          `SELECT o.id, o.user_id, o.status, e.title AS event_title,
-                  p.status AS payment_status
+        const baseRows = (await manager.query(
+          `SELECT o.event_id
              FROM public.orders o
              JOIN public.events e ON e.id = o.event_id
-             LEFT JOIN public.payments p ON p.order_id = o.id
-            WHERE o.id = $1 AND e.organization_id = $2
-            FOR UPDATE OF o`,
+            WHERE o.id = $1 AND e.organization_id = $2`,
           [orderId, organizationId],
+        )) as Array<{ event_id: string }>;
+
+        const base = baseRows[0];
+        if (!base) {
+          throw new AppException(
+            HttpStatus.NOT_FOUND,
+            ErrorCode.ORDER_NOT_FOUND,
+            'Order not found.',
+          );
+        }
+
+        // Strict lock order: (1) event FOR SHARE -> (2) payment FOR UPDATE -> (3) order FOR UPDATE
+        await this.eventsService.lockEventStatusForShare(base.event_id, manager);
+        const paymentRows = (await manager.query(
+          `SELECT id, status, last_provider_payload
+             FROM public.payments
+            WHERE order_id = $1
+            FOR UPDATE`,
+          [orderId],
+        )) as Array<{
+          id: string;
+          status: PaymentStatus;
+          last_provider_payload: Record<string, unknown> | null;
+        }>;
+        const payment = paymentRows[0];
+
+        const orderRows = (await manager.query(
+          `SELECT o.id, o.user_id, o.status, o.review_reason, e.title AS event_title
+             FROM public.orders o
+             JOIN public.events e ON e.id = o.event_id
+            WHERE o.id = $1
+            FOR UPDATE OF o`,
+          [orderId],
         )) as Array<{
           id: string;
           user_id: string;
           status: OrderStatus;
+          review_reason: ReviewReason | null;
           event_title: string;
-          payment_status: PaymentStatus | null;
         }>;
 
         const order = orderRows[0];
@@ -1402,11 +1479,19 @@ export class PaymentsService {
           );
         }
 
-        if (order.payment_status !== PaymentStatus.SUCCESSFUL) {
+        const hasVerifiedAmountMismatchEvidence =
+          order.review_reason === ReviewReason.AMOUNT_MISMATCH &&
+          payment?.last_provider_payload !== null &&
+          payment?.last_provider_payload !== undefined;
+
+        if (
+          payment?.status !== PaymentStatus.SUCCESSFUL &&
+          !hasVerifiedAmountMismatchEvidence
+        ) {
           throw new AppException(
             HttpStatus.CONFLICT,
             ErrorCode.PAYMENT_NOT_SUCCESSFUL,
-            'Only verified SUCCESSFUL payments can be marked for refund.',
+            'Only verified SUCCESSFUL or verified amount-mismatch payments can be marked for refund.',
           );
         }
 

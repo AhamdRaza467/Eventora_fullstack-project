@@ -34,10 +34,16 @@ import { MockPaymentProvider } from './providers/mock-payment.provider.js';
         configService: ConfigService,
         mockProvider: MockPaymentProvider,
         jazzCashProvider: JazzCashProvider,
-      ) =>
-        configService.get<string>('payment.provider') === 'jazzcash'
-          ? jazzCashProvider
-          : mockProvider,
+      ) => {
+        const nodeEnv = configService.get<string>('nodeEnv');
+        const provider = configService.get<string>('payment.provider');
+        if (nodeEnv === 'production' && provider !== 'jazzcash') {
+          throw new Error(
+            'MockPaymentProvider cannot be activated when NODE_ENV=production.',
+          );
+        }
+        return provider === 'jazzcash' ? jazzCashProvider : mockProvider;
+      },
     },
     PaymentsService,
     PaymentsReconciliationService,

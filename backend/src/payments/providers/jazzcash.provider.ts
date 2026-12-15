@@ -313,11 +313,11 @@ export class JazzCashProvider implements PaymentProvider {
     }
 
     const payloadMerchantId = readOptionalString(raw.pp_MerchantID);
-    if (payloadMerchantId && payloadMerchantId !== this.merchantId) {
+    if (!payloadMerchantId || payloadMerchantId !== this.merchantId) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
         ErrorCode.VALIDATION_FAILED,
-        'JazzCash merchant mismatch.',
+        'Missing or mismatched JazzCash merchant ID.',
       );
     }
 

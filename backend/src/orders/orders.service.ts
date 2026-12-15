@@ -320,8 +320,9 @@ export class OrdersService {
   async getMyOrderDetails(
     userId: string,
     orderId: string,
+    executor: DataSource | EntityManager = this.dataSource,
   ): Promise<OrderDetailDto> {
-    const rows = (await this.dataSource.query(
+    const rows = (await executor.query(
       `SELECT o.id, o.status, o.currency, o.total_amount_paisa,
               o.expires_at, o.paid_at, o.created_at,
               e.id AS event_id, e.title AS event_title,
@@ -346,10 +347,7 @@ export class OrdersService {
       );
     }
 
-    const attendees = await this.loadAttendees(
-      this.dataSource,
-      order.order_item_id,
-    );
+    const attendees = await this.loadAttendees(executor, order.order_item_id);
 
     return {
       ...toCustomerBaseFields(order),
@@ -357,6 +355,143 @@ export class OrdersService {
       payment: null,
       tickets: [],
     };
+  }
+
+  /**
+   * Safely abandons an unpaid PENDING_PAYMENT order by moving it to EXPIRED
+   * only when no payment attempt exists in public.payments, preserving full
+   * order history and releasing pending-order reuse for the customer.
+   */
+  async cancelUnpaidPendingOrder(
+    userId: string,
+    orderId: string,
+  ): Promise<OrderDetailDto> {
+    return this.dataSource.transaction(async (manager) => {
+      const baseRows = (await manager.query(
+        `SELECT o.event_id
+           FROM public.orders o
+          WHERE o.id = $1 AND o.user_id = $2`,
+        [orderId, userId],
+      )) as Array<{ event_id: string }>;
+
+      const base = baseRows[0];
+      if (!base) {
+        throw new AppException(
+          HttpStatus.NOT_FOUND,
+          ErrorCode.ORDER_NOT_FOUND,
+          'Order not found.',
+        );
+      }
+
+      // Strict lock order: (1) event FOR SHARE -> (2) payment FOR UPDATE -> (3) order FOR UPDATE
+      await this.eventsService.lockEventStatusForShare(base.event_id, manager);
+
+      const paymentsExist = await this.tableExists(manager, 'public.payments');
+      let existingPayment: { id: string; status: PaymentStatus } | undefined;
+      if (paymentsExist) {
+        const paymentRows = (await manager.query(
+          `SELECT id, status
+             FROM public.payments
+            WHERE order_id = $1
+            FOR UPDATE`,
+          [orderId],
+        )) as Array<{ id: string; status: PaymentStatus }>;
+        existingPayment = paymentRows[0];
+      }
+
+      const orderRows = (await manager.query(
+        `SELECT id, status
+           FROM public.orders
+          WHERE id = $1 AND user_id = $2
+          FOR UPDATE`,
+        [orderId, userId],
+      )) as Array<{ id: string; status: OrderStatus }>;
+
+      const order = orderRows[0];
+      if (!order) {
+        throw new AppException(
+          HttpStatus.NOT_FOUND,
+          ErrorCode.ORDER_NOT_FOUND,
+          'Order not found.',
+        );
+      }
+
+      if (order.status !== OrderStatus.PENDING_PAYMENT) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCode.INVALID_TRANSITION,
+          order.status === OrderStatus.PAID
+            ? 'Paid orders cannot be cancelled.'
+            : 'Only unpaid pending orders can be cancelled.',
+        );
+      }
+
+      if (existingPayment) {
+        this.throwConflictForPayment(orderId, existingPayment.status);
+      }
+
+      const notExistsSql = paymentsExist
+        ? 'AND NOT EXISTS (SELECT 1 FROM public.payments p WHERE p.order_id = $2)'
+        : '';
+
+      const [updatedRows] = (await manager.query(
+        `UPDATE public.orders
+            SET status = $1
+          WHERE id = $2
+            AND status = $3
+            ${notExistsSql}
+        RETURNING id`,
+        [OrderStatus.EXPIRED, order.id, OrderStatus.PENDING_PAYMENT],
+      )) as [Array<{ id: string }>, number];
+
+      if (updatedRows.length === 0) {
+        if (paymentsExist) {
+          const racedRows = (await manager.query(
+            `SELECT id, status FROM public.payments WHERE order_id = $1`,
+            [orderId],
+          )) as Array<{ id: string; status: PaymentStatus }>;
+          if (racedRows[0]) {
+            this.throwConflictForPayment(orderId, racedRows[0].status);
+          }
+        }
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCode.INVALID_TRANSITION,
+          'Only unpaid pending orders can be cancelled.',
+        );
+      }
+
+      return this.getMyOrderDetails(userId, orderId, manager);
+    });
+  }
+
+  private throwConflictForPayment(
+    orderId: string,
+    paymentStatus: PaymentStatus,
+  ): never {
+    if (paymentStatus === PaymentStatus.SUCCESSFUL) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.INVALID_TRANSITION,
+        'Paid orders cannot be cancelled.',
+      );
+    }
+    if (
+      paymentStatus === PaymentStatus.INITIATED ||
+      paymentStatus === PaymentStatus.PENDING
+    ) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.PAYMENT_STILL_PENDING,
+        'Cannot cancel this order while a payment attempt is in progress or awaiting verification.',
+        { orderId },
+      );
+    }
+    throw new AppException(
+      HttpStatus.CONFLICT,
+      ErrorCode.INVALID_TRANSITION,
+      'Only unpaid pending orders with no started payment can be cancelled.',
+    );
   }
 
   private assertCheckoutEligibility(
@@ -446,6 +581,7 @@ export class OrdersService {
          JOIN public.payments p ON p.order_id = o.id
         WHERE o.user_id = $1
           AND o.event_id = $2
+          AND o.status IN ('PENDING_PAYMENT', 'REVIEW_REQUIRED')
           AND (
             p.status = 'PENDING'
             OR (p.status = 'INITIATED' AND o.expires_at < now())

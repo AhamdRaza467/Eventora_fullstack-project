@@ -1,4 +1,5 @@
 import { type INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type pg from 'pg';
 import request from 'supertest';
@@ -20,6 +21,7 @@ import { PaymentsService } from '../src/payments/payments.service.js';
 import { MockPaymentProvider } from '../src/payments/providers/mock-payment.provider.js';
 import { QrCredentialService } from '../src/tickets/qr-credential.service.js';
 import { TicketStatus } from '../src/tickets/tickets.enums.js';
+import { TicketsService } from '../src/tickets/tickets.service.js';
 import { UsersService } from '../src/users/users.service.js';
 import {
   createElevatedTestClient,
@@ -154,9 +156,11 @@ describe('PaymentsModule & TicketsModule PostgreSQL Integration (e2e)', () => {
   let dataSource: DataSource;
   let ownerClient: pg.Client;
   let usersService: UsersService;
+  let jwtService: JwtService;
   let mockProvider: MockPaymentProvider;
   let qrService: QrCredentialService;
   let paymentsService: PaymentsService;
+  let ticketsService: TicketsService;
 
   beforeAll(async () => {
     ownerClient = await createElevatedTestClient();
@@ -179,12 +183,15 @@ describe('PaymentsModule & TicketsModule PostgreSQL Integration (e2e)', () => {
 
     dataSource = app.get(DataSource);
     usersService = app.get(UsersService);
+    jwtService = app.get(JwtService);
     mockProvider = app.get(MockPaymentProvider);
     qrService = app.get(QrCredentialService);
     paymentsService = app.get(PaymentsService);
+    ticketsService = app.get(TicketsService);
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     mockProvider.clearSimulatedState();
     await cleanPhase6TestRecords(ownerClient, emailPrefix, slugPrefix);
   });
@@ -197,26 +204,24 @@ describe('PaymentsModule & TicketsModule PostgreSQL Integration (e2e)', () => {
 
   async function createAuthenticatedUser(suffix: string) {
     const email = `${emailPrefix}${suffix}@example.com`;
-    const password = 'EventoraPass123!';
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({ name: `User ${suffix}`, email, password })
-      .expect(201);
-
-    const user = await usersService.findByEmail(email);
-    if (!user) {
-      throw new Error(`Missing user ${email}`);
-    }
+    const user = await usersService.createPendingUser({
+      name: `User ${suffix}`,
+      email,
+      passwordHash: '$2b$10$testplaceholderhashdonotlogin0000000000000000000000000000',
+      rollNumber: null,
+    });
     await usersService.activatePendingUser(user.id);
-    const loginRes = await request(app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .send({ email, password })
-      .expect(200);
+    const accessToken = await jwtService.signAsync({
+      sub: user.id,
+      email: user.email,
+      isSuperAdmin: false,
+      type: 'access',
+    });
 
     return {
       id: user.id,
       email,
-      accessToken: loginRes.body.data.accessToken as string,
+      accessToken,
     };
   }
 
@@ -671,6 +676,418 @@ describe('PaymentsModule & TicketsModule PostgreSQL Integration (e2e)', () => {
       .expect((res) => {
         expect(res.body.data.status).toBe(OrderStatus.EXPIRED);
         expect(res.body.data.payment.status).toBe(PaymentStatus.FAILED);
+      });
+  });
+
+  it('recovers AMOUNT_MISMATCH safely: blocks ticket issuance, suppresses duplicate review notifications, allows verified manual refund, and unblocks future checkout', async () => {
+    const admin = await createAuthenticatedUser('admin4');
+    const buyer = await createAuthenticatedUser('buyer4');
+    const setup = await setupEvent(admin.accessToken, 'mismatch', 10);
+
+    const orderRes = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${buyer.accessToken}`)
+      .send({
+        eventId: setup.eventId,
+        ticketTypeId: setup.ticketTypeId,
+        quantity: 1,
+        attendees: [{ name: 'Mismatch Buyer' }],
+      })
+      .expect(201);
+    const orderId = orderRes.body.data.id as string;
+
+    const payRes = await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderId}/pay`)
+      .set('Authorization', `Bearer ${buyer.accessToken}`)
+      .send({})
+      .expect(200);
+    const merchantRef = payRes.body.data.redirect.fields.merchantRef as string;
+
+    // Signed callback with wrong amount (50000 vs 150000) -> REVIEW_REQUIRED (AMOUNT_MISMATCH), payment not SUCCESSFUL
+    const mismatchedSig = mockProvider.signPayload(merchantRef, 50000, 'PKR');
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/mock/callback')
+      .send({
+        merchantRef,
+        outcome: 'SUCCESSFUL',
+        amountPaisa: 50000,
+        currency: 'PKR',
+        sig: mismatchedSig,
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.paymentStatus).toBe(PaymentStatus.INITIATED);
+        expect(res.body.data.orderStatus).toBe(OrderStatus.REVIEW_REQUIRED);
+      });
+
+    // Duplicate callback replay & reconciliation pass must stay idempotent with zero duplicate notifications
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/mock/callback')
+      .send({
+        merchantRef,
+        outcome: 'SUCCESSFUL',
+        amountPaisa: 50000,
+        currency: 'PKR',
+        sig: mismatchedSig,
+      })
+      .expect(200);
+
+    await ownerClient.query(
+      `UPDATE public.orders
+          SET expires_at = now() - interval '10 minutes',
+              created_at = now() - interval '25 minutes'
+        WHERE id = $1`,
+      [orderId],
+    );
+    await ownerClient.query(
+      `UPDATE public.payments SET last_checked_at = NULL WHERE order_id = $1`,
+      [orderId],
+    );
+    await paymentsService.runReconciliationPass();
+
+    const notifCountRows = (await dataSource.query(
+      `SELECT user_id, count(*)::int AS cnt
+         FROM public.notifications
+        WHERE type = $1 AND ref_id = $2
+        GROUP BY user_id`,
+      [NotificationType.ORDER_REVIEW_REQUIRED, orderId],
+    )) as Array<{ user_id: string; cnt: number }>;
+    expect(notifCountRows.find((r) => r.user_id === buyer.id)?.cnt).toBe(1);
+    expect(notifCountRows.find((r) => r.user_id === admin.id)?.cnt).toBe(1);
+
+    // Organizer cannot silently issue tickets for an AMOUNT_MISMATCH order
+    await request(app.getHttpServer())
+      .post(`/api/v1/organizations/${setup.orgId}/orders/${orderId}/issue-tickets`)
+      .set('Authorization', `Bearer ${admin.accessToken}`)
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.error).toBe(ErrorCode.PAYMENT_NOT_SUCCESSFUL);
+      });
+
+    // Organizer can start and complete manual refund using verified mismatch evidence
+    await request(app.getHttpServer())
+      .post(`/api/v1/organizations/${setup.orgId}/orders/${orderId}/start-refund`)
+      .set('Authorization', `Bearer ${admin.accessToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.status).toBe(OrderStatus.REFUND_PENDING);
+        expect(res.body.data.reviewReason).toBe(ReviewReason.AMOUNT_MISMATCH);
+        expect(res.body.data.payment.status).toBe(PaymentStatus.INITIATED);
+        expect(res.body.data.payment.providerMessage).toContain('mismatch');
+      });
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/organizations/${setup.orgId}/orders/${orderId}/mark-refunded`)
+      .set('Authorization', `Bearer ${admin.accessToken}`)
+      .send({ refundReference: 'MISMATCH-REF-01', note: 'Refunded 500 PKR manually' })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.status).toBe(OrderStatus.REFUNDED);
+      });
+
+    // Buyer is no longer blocked from buying a new ticket for the same event
+    await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${buyer.accessToken}`)
+      .send({
+        eventId: setup.eventId,
+        ticketTypeId: setup.ticketTypeId,
+        quantity: 1,
+        attendees: [{ name: 'Fresh Purchase' }],
+      })
+      .expect(201);
+  });
+
+  it('keeps concurrent simultaneous callbacks on the same paymentId idempotent and rolls back mid-transaction failures cleanly', async () => {
+    const admin = await createAuthenticatedUser('admin5');
+    const buyerA = await createAuthenticatedUser('buyer5a');
+    const buyerB = await createAuthenticatedUser('buyer5b');
+    const setup = await setupEvent(admin.accessToken, 'conccb', 10);
+
+    // 1. Concurrent callbacks for the exact same paymentId
+    const orderARes = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${buyerA.accessToken}`)
+      .send({
+        eventId: setup.eventId,
+        ticketTypeId: setup.ticketTypeId,
+        quantity: 2,
+        attendees: [{ name: 'Concurrent 1' }, { name: 'Concurrent 2' }],
+      })
+      .expect(201);
+    const orderAId = orderARes.body.data.id as string;
+    const payARes = await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderAId}/pay`)
+      .set('Authorization', `Bearer ${buyerA.accessToken}`)
+      .expect(200);
+    const fieldsA = payARes.body.data.redirect.fields;
+
+    const cbResponses = await Promise.all([
+      request(app.getHttpServer()).post('/api/v1/payments/mock/callback').send({
+        merchantRef: fieldsA.merchantRef,
+        outcome: 'SUCCESSFUL',
+        amountPaisa: Number(fieldsA.amountPaisa),
+        currency: fieldsA.currency,
+        sig: fieldsA.sig,
+      }),
+      request(app.getHttpServer()).post('/api/v1/payments/mock/callback').send({
+        merchantRef: fieldsA.merchantRef,
+        outcome: 'SUCCESSFUL',
+        amountPaisa: Number(fieldsA.amountPaisa),
+        currency: fieldsA.currency,
+        sig: fieldsA.sig,
+      }),
+      request(app.getHttpServer()).post('/api/v1/payments/mock/callback').send({
+        merchantRef: fieldsA.merchantRef,
+        outcome: 'SUCCESSFUL',
+        amountPaisa: Number(fieldsA.amountPaisa),
+        currency: fieldsA.currency,
+        sig: fieldsA.sig,
+      }),
+    ]);
+
+    for (const res of cbResponses) {
+      expect(res.status).toBe(200);
+      expect(res.body.data.paymentStatus).toBe(PaymentStatus.SUCCESSFUL);
+      expect(res.body.data.orderStatus).toBe(OrderStatus.PAID);
+    }
+
+    const ticketCountA = (await dataSource.query(
+      `SELECT count(*)::int AS cnt
+         FROM public.tickets t
+         JOIN public.order_items oi ON oi.id = t.order_item_id
+        WHERE oi.order_id = $1`,
+      [orderAId],
+    )) as Array<{ cnt: number }>;
+    expect(ticketCountA[0]?.cnt).toBe(2);
+
+    const soldAfterA = (await dataSource.query(
+      `SELECT sold FROM public.ticket_types WHERE id = $1`,
+      [setup.ticketTypeId],
+    )) as Array<{ sold: number }>;
+    expect(soldAfterA[0]?.sold).toBe(2);
+
+    const notifCountA = (await dataSource.query(
+      `SELECT count(*)::int AS cnt
+         FROM public.notifications
+        WHERE user_id = $1 AND type = $2 AND ref_id = $3`,
+      [buyerA.id, NotificationType.TICKET_PURCHASED, orderAId],
+    )) as Array<{ cnt: number }>;
+    expect(notifCountA[0]?.cnt).toBe(1);
+
+    // 2. Mid-transaction fault injection rolls back inventory, payment, order, and tickets atomically, then retry recovers
+    const orderBRes = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${buyerB.accessToken}`)
+      .send({
+        eventId: setup.eventId,
+        ticketTypeId: setup.ticketTypeId,
+        quantity: 2,
+        attendees: [{ name: 'Rollback 1' }, { name: 'Rollback 2' }],
+      })
+      .expect(201);
+    const orderBId = orderBRes.body.data.id as string;
+    const payBRes = await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderBId}/pay`)
+      .set('Authorization', `Bearer ${buyerB.accessToken}`)
+      .expect(200);
+    const fieldsB = payBRes.body.data.redirect.fields;
+
+    vi.spyOn(ticketsService, 'issueTicketsForOrder').mockRejectedValueOnce(
+      new Error('Simulated DB failure during ticket insertion'),
+    );
+
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/mock/callback')
+      .send({
+        merchantRef: fieldsB.merchantRef,
+        outcome: 'SUCCESSFUL',
+        amountPaisa: Number(fieldsB.amountPaisa),
+        currency: fieldsB.currency,
+        sig: fieldsB.sig,
+      })
+      .expect(500);
+
+    const rolledBackState = (await dataSource.query(
+      `SELECT o.status AS o_status, p.status AS p_status, p.verified_at, tt.sold
+         FROM public.orders o
+         JOIN public.payments p ON p.order_id = o.id
+         JOIN public.order_items oi ON oi.order_id = o.id
+         JOIN public.ticket_types tt ON tt.id = oi.ticket_type_id
+        WHERE o.id = $1`,
+      [orderBId],
+    )) as Array<{
+      o_status: OrderStatus;
+      p_status: PaymentStatus;
+      verified_at: Date | null;
+      sold: number;
+    }>;
+    expect(rolledBackState[0]).toEqual({
+      o_status: OrderStatus.PENDING_PAYMENT,
+      p_status: PaymentStatus.INITIATED,
+      verified_at: null,
+      sold: 2,
+    });
+
+    // Retry callback cleanly recovers once transient DB failure clears
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/mock/callback')
+      .send({
+        merchantRef: fieldsB.merchantRef,
+        outcome: 'SUCCESSFUL',
+        amountPaisa: Number(fieldsB.amountPaisa),
+        currency: fieldsB.currency,
+        sig: fieldsB.sig,
+      })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.paymentStatus).toBe(PaymentStatus.SUCCESSFUL);
+        expect(res.body.data.orderStatus).toBe(OrderStatus.PAID);
+      });
+
+    const soldAfterB = (await dataSource.query(
+      `SELECT sold FROM public.ticket_types WHERE id = $1`,
+      [setup.ticketTypeId],
+    )) as Array<{ sold: number }>;
+    expect(soldAfterB[0]?.sold).toBe(4);
+  });
+
+  it('enforces pending-order recovery guards, paid protection, failed expiry recovery, and concurrent pay vs cancel', async () => {
+    const admin = await createAuthenticatedUser('recadmin');
+    const customer = await createAuthenticatedUser('reccust');
+    const setup = await setupEvent(admin.accessToken, 'recovery', 10);
+
+    // 1. Order A starts payment -> INITIATED blocks cancel (PAYMENT_STILL_PENDING) & second pay (PAYMENT_ALREADY_STARTED)
+    const orderARes = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({
+        eventId: setup.eventId,
+        ticketTypeId: setup.ticketTypeId,
+        quantity: 1,
+        attendees: [{ name: 'Recovery Guest' }],
+      })
+      .expect(201);
+    const orderAId = orderARes.body.data.id as string;
+
+    const payARes = await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderAId}/pay`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(200);
+    const fieldsA = payARes.body.data.redirect.fields as Record<string, string>;
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderAId}/cancel`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.error).toBe(ErrorCode.PAYMENT_STILL_PENDING);
+      });
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderAId}/pay`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.error).toBe(ErrorCode.PAYMENT_ALREADY_STARTED);
+      });
+
+    // Failed callback closes Order A to EXPIRED, allowing a fresh order
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/mock/callback')
+      .send({
+        merchantRef: fieldsA.merchantRef,
+        outcome: 'FAILED',
+        amountPaisa: Number(fieldsA.amountPaisa),
+        currency: fieldsA.currency,
+        sig: fieldsA.sig,
+      })
+      .expect(200);
+
+    // 2. Concurrent pay vs cancel against Order B serializes cleanly without state corruption
+    const orderBRes = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({
+        eventId: setup.eventId,
+        ticketTypeId: setup.ticketTypeId,
+        quantity: 1,
+        attendees: [{ name: 'Race Guest' }],
+      })
+      .expect(201);
+    const orderBId = orderBRes.body.data.id as string;
+    expect(orderBId).not.toBe(orderAId);
+
+    const [racePay, raceCancel] = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/api/v1/orders/${orderBId}/pay`)
+        .set('Authorization', `Bearer ${customer.accessToken}`),
+      request(app.getHttpServer())
+        .post(`/api/v1/orders/${orderBId}/cancel`)
+        .set('Authorization', `Bearer ${customer.accessToken}`),
+    ]);
+
+    const raceStatuses = [racePay.status, raceCancel.status].sort((a, b) => a - b);
+    expect(raceStatuses).toEqual([200, 409]);
+
+    // 3. Complete a fresh PAID order C and verify neither /pay nor /cancel is allowed
+    if (racePay.status === 200) {
+      const fieldsRace = racePay.body.data.redirect.fields as Record<string, string>;
+      await request(app.getHttpServer())
+        .post('/api/v1/payments/mock/callback')
+        .send({
+          merchantRef: fieldsRace.merchantRef,
+          outcome: 'FAILED',
+          amountPaisa: Number(fieldsRace.amountPaisa),
+          currency: fieldsRace.currency,
+          sig: fieldsRace.sig,
+        })
+        .expect(200);
+    }
+
+    const orderCRes = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({
+        eventId: setup.eventId,
+        ticketTypeId: setup.ticketTypeId,
+        quantity: 1,
+        attendees: [{ name: 'Paid Guest' }],
+      })
+      .expect(201);
+    const orderCId = orderCRes.body.data.id as string;
+
+    const payCRes = await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderCId}/pay`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(200);
+    const fieldsC = payCRes.body.data.redirect.fields as Record<string, string>;
+
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/mock/callback')
+      .send({
+        merchantRef: fieldsC.merchantRef,
+        outcome: 'SUCCESSFUL',
+        amountPaisa: Number(fieldsC.amountPaisa),
+        currency: fieldsC.currency,
+        sig: fieldsC.sig,
+      })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderCId}/pay`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.error).toBe(ErrorCode.ORDER_NOT_PAYABLE);
+      });
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderCId}/cancel`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.error).toBe(ErrorCode.INVALID_TRANSITION);
       });
   });
 });

@@ -242,7 +242,7 @@ describe('AuthModule, JwtAuthGuard & UsersController (e2e)', () => {
       .expect(400);
     expect(sixth.body.error).toBe(ErrorCode.INVALID_OTP);
 
-    // After another 61s cooldown, resend resets attempts=0 and allows verification
+    // After another 61s cooldown, resend resets attempts=0; verify expired OTP fails with 400 INVALID_OTP
     await dataSource.query(
       `UPDATE public.email_otps SET last_sent_at = now() - interval '61 seconds'
         WHERE user_id = (SELECT id FROM public.users WHERE email = $1)`,
@@ -254,17 +254,43 @@ describe('AuthModule, JwtAuthGuard & UsersController (e2e)', () => {
       .expect(200);
     const thirdOtp = sentOtps[2]?.otp;
 
-    const verified = await request(server)
+    await dataSource.query(
+      `UPDATE public.email_otps SET expires_at = now() - interval '1 minute', last_sent_at = now() - interval '61 seconds'
+        WHERE user_id = (SELECT id FROM public.users WHERE email = $1)`,
+      [email],
+    );
+    const expiredVerify = await request(server)
       .post('/api/v1/auth/email/verify')
       .send({ email, otp: thirdOtp })
+      .expect(400);
+    expect(expiredVerify.body.error).toBe(ErrorCode.INVALID_OTP);
+
+    await request(server)
+      .post('/api/v1/auth/email/resend')
+      .send({ email })
+      .expect(200);
+    const fourthOtp = sentOtps[3]?.otp;
+
+    const verified = await request(server)
+      .post('/api/v1/auth/email/verify')
+      .send({ email, otp: fourthOtp })
       .expect(200);
     expect(verified.body).toEqual({ data: { verified: true } });
 
     // Reusing consumed OTP -> 400 INVALID_OTP
     await request(server)
       .post('/api/v1/auth/email/verify')
-      .send({ email, otp: thirdOtp })
+      .send({ email, otp: fourthOtp })
       .expect(400);
+
+    // Activated user logs in successfully
+    await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email, password })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.accessToken).toEqual(expect.any(String));
+      });
   });
 
   it('protects /users/me via JwtAuthGuard (live status check) and sets secure refresh cookie attributes', async () => {
