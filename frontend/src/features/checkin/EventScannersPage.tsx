@@ -7,8 +7,9 @@ import { AuthBanner } from '../auth/components/AuthBanner';
 import { fetchOrgEventDetails } from '../events/events.api';
 import { formatEventDateTime } from '../events/events.formatters';
 import { fetchOrganizationDetails } from '../org-dashboard/organizations.api';
-import orderStyles from '../orders/Orders.module.css';
-import checkinStyles from './Checkin.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import { OrganizationLoading } from '../org-dashboard/OrganizationLoading';
+import styles from './Scanner.module.css';
 import {
   assignEventScanner,
   fetchEventScanners,
@@ -101,15 +102,19 @@ export function EventScannersPage() {
   }
 
   if (eventQuery.isLoading) {
-    return <div className={orderStyles.card}>Loading event scanners…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <OrganizationLoading message="Loading event scanners…" />
+      </section>
+    );
   }
 
   if (eventQuery.isError || !eventQuery.data) {
     return (
-      <section className={orderStyles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link
           to={`/organizations/${organizationId}/events`}
-          className={orderStyles.backLink}
+          className={styles.backLink}
         >
           ← Back to Events
         </Link>
@@ -132,43 +137,38 @@ export function EventScannersPage() {
   const activeCount = assignments.filter((a) => a.status === 'ACTIVE').length;
 
   return (
-    <section className={orderStyles.page}>
-      <div className={orderStyles.headerRow}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <header className={`${styles.headerRow} ${styles.pageHeading}`}>
         <div>
           <Link
             to={`/organizations/${organizationId}/events/${eventId}`}
-            className={orderStyles.backLink}
+            className={styles.backLink}
           >
             ← Back to {event.title}
           </Link>
-          <span
-            className={orderStyles.kicker}
-            style={{ display: 'block', marginTop: '0.5rem' }}
-          >
-            EVENT SCANNER STAFF
-          </span>
-          <h1 className={orderStyles.title}>{event.title} — Scanners</h1>
-          <p className={orderStyles.subtitle}>
+          <span className={styles.kicker}>EVENT SCANNER STAFF</span>
+          <h1 className={styles.title}>{event.title} — Scanners</h1>
+          <p className={styles.subtitle}>
             Assign existing active Eventora users by email to verify QR tickets
             at the entrance. Revoked assignments remain visible as history.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className={styles.headerActions}>
           <Link
             to={`/organizations/${organizationId}/events/${eventId}/reports`}
-            className={orderStyles.secondaryBtn}
+            className={styles.secondaryBtn}
           >
             Reports &amp; Buyers
           </Link>
           <Link
             to={`/organizations/${organizationId}/events/${eventId}/orders`}
-            className={orderStyles.secondaryBtn}
+            className={styles.secondaryBtn}
           >
             View Event Orders
           </Link>
         </div>
-      </div>
+      </header>
 
       {isSuspended ? (
         <AuthBanner
@@ -182,45 +182,50 @@ export function EventScannersPage() {
         <AuthBanner tone={feedback.tone} message={feedback.message} />
       ) : null}
 
-      <div className={orderStyles.card}>
+      <div className={styles.card}>
         <div>
-          <h2 className={orderStyles.sectionTitle}>Assign New Scanner</h2>
-          <p className={orderStyles.helperText}>
+          <h2 className={styles.sectionTitle}>Assign New Scanner</h2>
+          <p id="scanner-assignment-help" className={styles.helperText}>
             The user must already have an active verified Eventora account. They
             will receive an in-app notification immediately.
           </p>
         </div>
-        <form onSubmit={(e) => void handleAssign(e)} className={checkinStyles.inlineForm}>
-          <label className={checkinStyles.inlineField}>
-            <span className={orderStyles.labelText}>Scanner account email</span>
+        <form
+          onSubmit={(e) => void handleAssign(e)}
+          className={styles.inlineForm}
+          aria-busy={submitting}
+        >
+          <label className={styles.inlineField}>
+            <span className={styles.labelText}>Scanner account email</span>
             <input
               type="email"
               required
               maxLength={255}
               placeholder="scanner@example.com"
+              aria-describedby="scanner-assignment-help"
               disabled={submitting || isSuspended}
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
-              className={orderStyles.input}
+              className={styles.input}
             />
           </label>
           <button
             type="submit"
             disabled={submitting || isSuspended}
-            className={orderStyles.primaryBtn}
+            className={styles.primaryBtn}
           >
             {submitting ? 'Assigning…' : 'Assign Scanner'}
           </button>
         </form>
       </div>
 
-      <div className={orderStyles.card}>
-        <div className={orderStyles.headerRow}>
+      <div className={styles.card}>
+        <div className={styles.headerRow}>
           <div>
-            <h2 className={orderStyles.sectionTitle}>
+            <h2 className={styles.sectionTitle}>
               Assignment History ({meta?.total ?? assignments.length})
             </h2>
-            <p className={orderStyles.helperText}>
+            <p className={styles.helperText}>
               {activeCount} active on this page · check-in opens 2 hours before
               event start until event end.
             </p>
@@ -233,61 +238,86 @@ export function EventScannersPage() {
             message={parseApiError(scannersQuery.error).message}
           />
         ) : scannersQuery.isLoading ? (
-          <p className={orderStyles.muted}>Loading scanner assignments…</p>
+          <OrganizationLoading message="Loading scanner assignments…" />
         ) : assignments.length === 0 ? (
-          <p className={orderStyles.muted}>
+          <p className={styles.muted}>
             No scanners assigned to this event yet.
           </p>
         ) : (
-          <div className={checkinStyles.tableWrap}>
-            <table className={checkinStyles.table}>
-              <thead>
-                <tr>
-                  <th>Scanner</th>
-                  <th>Status</th>
-                  <th>Assigned At</th>
-                  <th>Revoked At</th>
-                  <th>Action</th>
+          <div className={styles.tableWrap}>
+            <table className={styles.table} role="table">
+              <caption className={styles.srOnly}>
+                Event scanner assignments and history
+              </caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">
+                    Scanner
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Status
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Assigned At
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Revoked At
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Action
+                  </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {assignments.map((item) => (
-                  <tr key={item.id}>
-                    <td>
+                  <tr key={item.id} role="row">
+                    <td role="cell" data-label="Scanner">
                       <div>
                         <strong>{item.user.name}</strong>
                       </div>
-                      <div className={orderStyles.mono}>{item.user.email}</div>
+                      <div className={styles.mono}>{item.user.email}</div>
                     </td>
-                    <td>
+                    <td role="cell" data-label="Status">
                       <span
                         className={
                           item.status === 'ACTIVE'
-                            ? orderStyles.badgePaid
-                            : orderStyles.badgeExpired
+                            ? styles.badgePaid
+                            : styles.badgeExpired
                         }
                       >
                         {formatScannerAssignmentStatus(item.status)}
                       </span>
                     </td>
-                    <td className={orderStyles.mono}>
+                    <td
+                      className={styles.mono}
+                      role="cell"
+                      data-label="Assigned At"
+                    >
                       {formatEventDateTime(item.createdAt)}
                     </td>
-                    <td className={orderStyles.mono}>
-                      {item.revokedAt ? formatEventDateTime(item.revokedAt) : '—'}
+                    <td
+                      className={styles.mono}
+                      role="cell"
+                      data-label="Revoked At"
+                    >
+                      {item.revokedAt
+                        ? formatEventDateTime(item.revokedAt)
+                        : '—'}
                     </td>
-                    <td>
+                    <td role="cell" data-label="Action">
                       {item.status === 'ACTIVE' ? (
                         <button
                           type="button"
                           disabled={revokingId === item.id || isSuspended}
-                          onClick={() => void handleRevoke(item.id, item.user.email)}
-                          className={orderStyles.secondaryBtn}
+                          onClick={() =>
+                            void handleRevoke(item.id, item.user.email)
+                          }
+                          className={styles.secondaryBtn}
                         >
                           {revokingId === item.id ? 'Revoking…' : 'Revoke'}
                         </button>
                       ) : (
-                        <span className={orderStyles.helperText}>History kept</span>
+                        <span className={styles.helperText}>History kept</span>
                       )}
                     </td>
                   </tr>
@@ -298,14 +328,14 @@ export function EventScannersPage() {
         )}
 
         {meta && meta.total > meta.limit ? (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className={orderStyles.helperText}>
+          <div className={styles.pagination}>
+            <span className={styles.helperText}>
               Page {meta.page} of {totalPages} ({meta.total} total)
             </span>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <div className={styles.headerActions}>
               <button
                 type="button"
-                className={orderStyles.secondaryBtn}
+                className={styles.secondaryBtn}
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
@@ -313,7 +343,7 @@ export function EventScannersPage() {
               </button>
               <button
                 type="button"
-                className={orderStyles.secondaryBtn}
+                className={styles.secondaryBtn}
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >

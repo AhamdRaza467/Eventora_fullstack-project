@@ -19,7 +19,7 @@ import {
   type TicketTypeFormValues,
   ticketTypeFormSchema,
 } from './events.schemas';
-import styles from './Events.module.css';
+import styles from './OrganizerEvents.module.css';
 import type { EventStatus, OrganizationTicketType } from './events.types';
 
 interface TicketTypesSectionProps {
@@ -109,23 +109,37 @@ function TicketTypeEditRow({
   return (
     <form
       onSubmit={handleSubmit(onSave)}
+      aria-busy={isSubmitting}
       className={styles.ticketTierCard}
       noValidate
     >
       <div className={styles.twoCol}>
         <div className={styles.field}>
-          <label className={styles.labelText} htmlFor={`edit-tt-name-${tier.id}`}>
+          <label
+            className={styles.labelText}
+            htmlFor={`edit-tt-name-${tier.id}`}
+          >
             Tier name
           </label>
           <input
             id={`edit-tt-name-${tier.id}`}
             type="text"
             disabled={locked || isSubmitting}
+            aria-invalid={errors.name ? 'true' : undefined}
+            aria-describedby={
+              errors.name ? `edit-tt-name-${tier.id}-error` : undefined
+            }
             className={`${styles.input} ${errors.name ? styles.inputInvalid : ''}`}
             {...register('name')}
           />
           {errors.name ? (
-            <span className={styles.fieldError}>{errors.name.message}</span>
+            <span
+              id={`edit-tt-name-${tier.id}-error`}
+              className={styles.fieldError}
+              role="alert"
+            >
+              {errors.name.message}
+            </span>
           ) : null}
         </div>
 
@@ -143,11 +157,21 @@ function TicketTypeEditRow({
               step="0.01"
               min="0.01"
               disabled={locked || isSubmitting}
+              aria-invalid={errors.pricePkr ? 'true' : undefined}
+              aria-describedby={
+                errors.pricePkr ? `edit-tt-price-${tier.id}-error` : undefined
+              }
               className={`${styles.input} ${errors.pricePkr ? styles.inputInvalid : ''}`}
               {...register('pricePkr', { valueAsNumber: true })}
             />
             {errors.pricePkr ? (
-              <span className={styles.fieldError}>{errors.pricePkr.message}</span>
+              <span
+                id={`edit-tt-price-${tier.id}-error`}
+                className={styles.fieldError}
+                role="alert"
+              >
+                {errors.pricePkr.message}
+              </span>
             ) : null}
           </div>
 
@@ -164,11 +188,19 @@ function TicketTypeEditRow({
               min={Math.max(1, tier.sold)}
               max={5000}
               disabled={locked || isSubmitting}
+              aria-invalid={errors.quantity ? 'true' : undefined}
+              aria-describedby={
+                errors.quantity ? `edit-tt-qty-${tier.id}-error` : undefined
+              }
               className={`${styles.input} ${errors.quantity ? styles.inputInvalid : ''}`}
               {...register('quantity', { valueAsNumber: true })}
             />
             {errors.quantity ? (
-              <span className={styles.fieldError}>
+              <span
+                id={`edit-tt-qty-${tier.id}-error`}
+                className={styles.fieldError}
+                role="alert"
+              >
                 {errors.quantity.message}
               </span>
             ) : null}
@@ -193,25 +225,36 @@ function TicketTypeEditRow({
           />
         </div>
         <div className={styles.field}>
-          <label className={styles.labelText} htmlFor={`edit-tt-end-${tier.id}`}>
+          <label
+            className={styles.labelText}
+            htmlFor={`edit-tt-end-${tier.id}`}
+          >
             Sales end (optional)
           </label>
           <input
             id={`edit-tt-end-${tier.id}`}
             type="datetime-local"
             disabled={locked || isSubmitting}
+            aria-invalid={errors.salesEndAt ? 'true' : undefined}
+            aria-describedby={
+              errors.salesEndAt ? `edit-tt-end-${tier.id}-error` : undefined
+            }
             className={`${styles.input} ${errors.salesEndAt ? styles.inputInvalid : ''}`}
             {...register('salesEndAt')}
           />
           {errors.salesEndAt ? (
-            <span className={styles.fieldError}>
+            <span
+              id={`edit-tt-end-${tier.id}-error`}
+              className={styles.fieldError}
+              role="alert"
+            >
               {errors.salesEndAt.message}
             </span>
           ) : null}
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+      <div className={styles.headerActions}>
         <button
           type="submit"
           disabled={locked || isSubmitting}
@@ -259,7 +302,10 @@ export function TicketTypesSection({
     defaultValues: {
       name: '',
       pricePkr: 1000,
-      quantity: Math.max(1, Math.min(50, remainingCapacity > 0 ? remainingCapacity : 1)),
+      quantity: Math.max(
+        1,
+        Math.min(50, remainingCapacity > 0 ? remainingCapacity : 1),
+      ),
       salesStartAt: '',
       salesEndAt: '',
     },
@@ -357,7 +403,9 @@ export function TicketTypesSection({
         </div>
       </div>
 
-      {banner ? <AuthBanner tone={banner.tone} message={banner.message} /> : null}
+      {banner ? (
+        <AuthBanner tone={banner.tone} message={banner.message} />
+      ) : null}
 
       {ticketTypes.length === 0 ? (
         <p className={styles.muted}>
@@ -365,7 +413,7 @@ export function TicketTypesSection({
           publishing.
         </p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div className={styles.tierList}>
           {ticketTypes.map((tier) =>
             editingId === tier.id ? (
               <TicketTypeEditRow
@@ -376,9 +424,13 @@ export function TicketTypesSection({
                 locked={locked}
                 onDone={() => setEditingId(null)}
                 onError={(msg) =>
-                  msg ? setBanner({ tone: 'error', message: msg }) : setBanner(null)
+                  msg
+                    ? setBanner({ tone: 'error', message: msg })
+                    : setBanner(null)
                 }
-                onSuccess={(msg) => setBanner({ tone: 'success', message: msg })}
+                onSuccess={(msg) =>
+                  setBanner({ tone: 'success', message: msg })
+                }
               />
             ) : (
               <div key={tier.id} className={styles.ticketTierCard}>
@@ -407,7 +459,7 @@ export function TicketTypesSection({
                   </div>
 
                   {!locked ? (
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <div className={styles.headerActions}>
                       <button
                         type="button"
                         className={styles.smallBtn}
@@ -451,16 +503,11 @@ export function TicketTypesSection({
       {!locked ? (
         <form
           onSubmit={handleSubmit(onCreate)}
-          className={styles.form}
-          style={{
-            borderTop: '1px solid var(--outline-variant)',
-            paddingTop: '1rem',
-          }}
+          aria-busy={isSubmitting}
+          className={`${styles.form} ${styles.tierCreate}`}
           noValidate
         >
-          <h3 className={styles.sectionTitle} style={{ fontSize: '1.05rem' }}>
-            Add Ticket Type
-          </h3>
+          <h3 className={styles.sectionTitle}>Add Ticket Type</h3>
 
           <div className={styles.twoCol}>
             <div className={styles.field}>
@@ -472,11 +519,19 @@ export function TicketTypesSection({
                 type="text"
                 placeholder="e.g. General Admission"
                 disabled={isSubmitting}
+                aria-invalid={errors.name ? 'true' : undefined}
+                aria-describedby={errors.name ? 'new-tt-name-error' : undefined}
                 className={`${styles.input} ${errors.name ? styles.inputInvalid : ''}`}
                 {...register('name')}
               />
               {errors.name ? (
-                <span className={styles.fieldError}>{errors.name.message}</span>
+                <span
+                  id="new-tt-name-error"
+                  className={styles.fieldError}
+                  role="alert"
+                >
+                  {errors.name.message}
+                </span>
               ) : null}
             </div>
 
@@ -491,6 +546,10 @@ export function TicketTypesSection({
                   step="0.01"
                   min="0.01"
                   disabled={isSubmitting}
+                  aria-invalid={errors.pricePkr ? 'true' : undefined}
+                  aria-describedby={
+                    errors.pricePkr ? 'new-tt-price-error' : undefined
+                  }
                   className={`${styles.input} ${errors.pricePkr ? styles.inputInvalid : ''}`}
                   {...register('pricePkr', { valueAsNumber: true })}
                 />
@@ -498,7 +557,11 @@ export function TicketTypesSection({
                   Stored as {previewPaisa.toLocaleString('en-PK')} paisa
                 </span>
                 {errors.pricePkr ? (
-                  <span className={styles.fieldError}>
+                  <span
+                    id="new-tt-price-error"
+                    className={styles.fieldError}
+                    role="alert"
+                  >
                     {errors.pricePkr.message}
                   </span>
                 ) : null}
@@ -514,11 +577,19 @@ export function TicketTypesSection({
                   min={1}
                   max={5000}
                   disabled={isSubmitting}
+                  aria-invalid={errors.quantity ? 'true' : undefined}
+                  aria-describedby={
+                    errors.quantity ? 'new-tt-qty-error' : undefined
+                  }
                   className={`${styles.input} ${errors.quantity ? styles.inputInvalid : ''}`}
                   {...register('quantity', { valueAsNumber: true })}
                 />
                 {errors.quantity ? (
-                  <span className={styles.fieldError}>
+                  <span
+                    id="new-tt-qty-error"
+                    className={styles.fieldError}
+                    role="alert"
+                  >
                     {errors.quantity.message}
                   </span>
                 ) : null}
@@ -548,11 +619,19 @@ export function TicketTypesSection({
                 id="new-tt-end"
                 type="datetime-local"
                 disabled={isSubmitting}
+                aria-invalid={errors.salesEndAt ? 'true' : undefined}
+                aria-describedby={
+                  errors.salesEndAt ? 'new-tt-end-error' : undefined
+                }
                 className={`${styles.input} ${errors.salesEndAt ? styles.inputInvalid : ''}`}
                 {...register('salesEndAt')}
               />
               {errors.salesEndAt ? (
-                <span className={styles.fieldError}>
+                <span
+                  id="new-tt-end-error"
+                  className={styles.fieldError}
+                  role="alert"
+                >
                   {errors.salesEndAt.message}
                 </span>
               ) : null}

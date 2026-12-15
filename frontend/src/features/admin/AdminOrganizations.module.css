@@ -1,221 +1,333 @@
+/* Scoped platform administration; server-confirmed status changes stay immediate. */
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+  composes: page from '../org-dashboard/OrganizationManagement.module.css';
+  animation: none;
 }
-
 .headerRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
+  composes: headerRow from '../org-dashboard/OrganizationManagement.module.css';
 }
-
+.pageHeading {
+  composes: pageHeading from '../org-dashboard/OrganizationManagement.module.css';
+  padding: 28px;
+  animation: adminHeadingEnter 200ms ease-out;
+}
 .kicker {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--primary);
+  composes: kicker from '../org-dashboard/OrganizationManagement.module.css';
 }
-
+.title {
+  composes: title from '../org-dashboard/OrganizationManagement.module.css';
+  font-size: clamp(28px, 3.2vw, 38px);
+}
+.subtitle {
+  composes: subtitle from '../org-dashboard/OrganizationManagement.module.css';
+  max-width: 70ch;
+}
 .titleRow {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-}
-
-.title {
-  font-family: var(--font-headline);
-  font-size: 1.875rem;
-  font-weight: 700;
-}
-
-.countPill {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.2rem 0.6rem;
-  border-radius: var(--radius-full);
-  background-color: var(--surface-subtle);
-  color: var(--on-surface-variant);
-}
-
-.subtitle {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  color: var(--on-surface-variant);
-}
-
-.filterGroup {
-  display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 16px;
 }
-
+.countPill {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  min-height: 30px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--ah-citron);
+  color: var(--ah-stage);
+  font: 700 11px/1.5 var(--ah-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--ah-panel);
+  border: 1px solid var(--ah-line);
+  border-radius: 16px;
+}
 .filterBtn {
-  min-height: 38px;
-  padding: 0.375rem 0.875rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--outline-variant);
-  background-color: var(--surface);
-  color: var(--on-surface);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  min-height: 44px;
+  padding: 10px 24px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ah-muted);
+  font: 600 13px/1.5 var(--ah-body);
   cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
 }
-
-.filterBtnActive {
-  border-color: var(--primary);
-  background-color: var(--primary-container);
-  color: var(--on-primary-container);
+.filterBtn:hover {
+  color: var(--ah-violet);
+  background: #f1ebfb;
 }
-
+.filterBtnActive,
+.filterBtnActive:hover {
+  color: #fff;
+  background: var(--ah-violet);
+}
+.filterBtn:active {
+  transform: scale(0.98);
+}
 .card {
-  background-color: var(--surface);
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-md);
+  composes: card from '../org-dashboard/OrganizationManagement.module.css';
+  padding: 0;
   overflow: hidden;
 }
-
 .tableWrap {
   width: 100%;
   overflow-x: auto;
 }
-
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
-.table th,
-.table td {
   text-align: left;
-  padding: 0.8rem 0.85rem;
-  border-bottom: 1px solid var(--outline-variant);
-  vertical-align: middle;
+  font-size: 13px;
 }
-
-.table td:first-child,
-.table td:nth-child(2) {
+.table :is(th, td) {
+  padding: 20px 18px;
+  border-bottom: 1px solid #e5deed;
+  vertical-align: middle;
   overflow-wrap: anywhere;
 }
-
+.table th {
+  color: var(--ah-muted);
+  background: #f4f1fa;
+  font: 600 11px/1.5 var(--ah-body);
+}
+.table th:first-child,
+.table td:first-child {
+  padding-left: 26px;
+}
 .table th:last-child,
 .table td:last-child {
-  width: 1%;
-  white-space: nowrap;
+  padding-right: 26px;
   text-align: right;
 }
-
-@media (max-width: 1040px) {
-  .table th,
-  .table td {
-    padding: 0.68rem 0.6rem;
-    font-size: 0.8125rem;
-  }
+.table td:first-child {
+  max-width: 260px;
 }
-
-.table th {
-  font-size: 0.75rem;
+.table td:nth-child(2) {
+  max-width: 220px;
+}
+.table td:first-child strong {
+  color: var(--ah-ink);
+  font: 600 18px/1.35 var(--ah-heading);
+  letter-spacing: -0.4px;
+}
+.table td:nth-child(4) {
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--on-surface-variant);
-  background-color: var(--surface-warm);
 }
-
-.table tr:last-child td {
-  border-bottom: none;
+.table tbody tr:last-child td {
+  border-bottom: 0;
 }
-
-.mono {
-  font-family: var(--font-mono);
+.table tbody tr {
+  transition: background-color 180ms ease;
 }
-
-.badgeActive {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  padding: 0.15rem 0.55rem;
-  border-radius: var(--radius-full);
-  background-color: var(--success-container);
-  color: var(--on-success-container);
+.table tbody tr:hover,
+.table tbody tr:focus-within {
+  background: #fbf9ff;
 }
-
-.badgeSuspended {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  padding: 0.15rem 0.55rem;
-  border-radius: var(--radius-full);
-  background-color: var(--warning-container);
-  color: var(--on-warning-container);
-}
-
-.suspendBtn {
-  min-height: 36px;
-  padding: 0.35rem 0.8rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--error);
-  background-color: var(--error-container);
-  color: var(--on-error-container);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.reactivateBtn {
-  min-height: 36px;
-  padding: 0.35rem 0.8rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--success);
-  background-color: var(--success-container);
-  color: var(--on-success-container);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.suspendBtn:disabled,
-.reactivateBtn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.emptyState {
-  padding: 2rem;
-  text-align: center;
-  color: var(--on-surface-variant);
-}
-
-.pagination {
-  display: flex;
+.table a {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--ah-violet);
+  font-size: 13px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+.table a:hover {
+  color: var(--ah-violet-hover);
+}
+.mono {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.badgeActive {
+  composes: badgeActive from '../org-dashboard/OrganizationManagement.module.css';
+}
+.badgeSuspended {
+  composes: badgeSuspended from '../org-dashboard/OrganizationManagement.module.css';
+}
+.suspendBtn {
+  composes: secondaryBtn from '../org-dashboard/OrganizationManagement.module.css';
+  min-height: 44px;
+  padding: 10px 18px;
+  color: #9b2a40;
+  background: #fff5f7;
+  border-color: #dfb1bc;
+}
+.suspendBtn:hover:not(:disabled) {
+  color: #7c2032;
+  background: #fce7ec;
+  border-color: #b94a63;
+}
+.reactivateBtn {
+  composes: primaryBtn from '../org-dashboard/OrganizationManagement.module.css';
+  min-height: 44px;
+  padding: 10px 18px;
+}
+.emptyState {
+  padding: 52px 24px;
+  text-align: center;
+  color: var(--ah-muted);
+  font-size: 14px;
+}
+.loading {
+  padding: 28px;
+  background: var(--ah-panel);
+  border-radius: 16px;
+}
+.loading > div {
+  padding: 0;
+  border: 0;
+}
+.pagination {
+  composes: pagination from '../org-dashboard/OrganizationManagement.module.css';
+  font-size: 13px;
+  color: var(--ah-muted);
+}
+.pageActions {
+  display: flex;
+  gap: 10px;
   flex-wrap: wrap;
 }
-
 .pageBtn {
-  min-height: 38px;
-  padding: 0.375rem 0.875rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--outline-variant);
-  background-color: var(--surface);
-  color: var(--on-surface);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
+  composes: secondaryBtn from '../org-dashboard/OrganizationManagement.module.css';
+  min-height: 44px;
 }
-
-.pageBtn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.srOnly {
+  composes: srOnly from '../org-dashboard/OrganizationManagement.module.css';
+}
+@media (max-width: 1000px) {
+  .table :is(th, td) {
+    padding: 16px 12px;
+  }
+}
+@media (max-width: 760px) {
+  .card {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .tableWrap {
+    overflow: visible;
+  }
+  .table,
+  .table tbody {
+    display: block;
+  }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .table tbody {
+    display: grid;
+    gap: 18px;
+  }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    padding: 22px;
+    border: 1px solid var(--ah-line);
+    border-radius: 18px;
+    background: var(--ah-panel);
+  }
+  .table :is(td, td:first-child, td:last-child) {
+    display: block;
+    padding: 0;
+    border: 0;
+    max-width: none;
+    text-align: left;
+  }
+  .table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 6px;
+    color: var(--ah-muted);
+    font-size: 11px;
+    font-weight: 400;
+  }
+  .table td:first-child,
+  .table td:nth-child(2),
+  .table td:nth-child(5),
+  .table td:last-child {
+    grid-column: 1 / -1;
+  }
+  .table td:first-child::before,
+  .table td:nth-child(2)::before,
+  .table td:last-child::before {
+    display: none;
+  }
+  .table td:nth-child(2) a {
+    min-height: 32px;
+  }
+  .table td:last-child {
+    padding-top: 16px;
+    border-top: 1px solid var(--ah-line);
+  }
+  .table td:last-child button {
+    width: 100%;
+  }
+  .emptyState {
+    border: 1px solid var(--ah-line);
+    background: var(--ah-panel);
+    border-radius: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .pageHeading {
+    padding: 24px 20px;
+  }
+  .filterGroup {
+    width: 100%;
+  }
+  .filterBtn {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+  }
+  .table tbody tr {
+    padding: 20px;
+  }
+  .pagination {
+    align-items: flex-start;
+    gap: 16px;
+  }
+}
+@keyframes adminHeadingEnter {
+  from {
+    opacity: 0.85;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .page * {
+    animation: none;
+    transition: none;
+  }
+  .filterBtn:active {
+    transform: none;
+  }
 }

@@ -37,8 +37,14 @@ export function Layout({ children }: LayoutProps) {
   const isCheckoutSurface =
     /^\/events\/[^/]+\/checkout\/?$/.test(pathname) || pathname === "/mock-pay";
   const isOrganizationSurface = /^\/organizations(?:\/[^/]+)?\/?$/.test(pathname);
+  const isOrganizerEventSurface = /^\/organizations\/[^/]+\/events(?:\/[^/]+)?\/?$/.test(pathname);
+  const isScannerSurface = /^\/scanner(?:\/[^/]+)?\/?$/.test(pathname) || /^\/organizations\/[^/]+\/events\/[^/]+\/scanners\/?$/.test(pathname);
+  const isSuperAdminSurface = /^\/admin\/organizations\/?$/.test(pathname);
+  const isSupportSurface = /^\/support(?:\/[^/]+)?\/?$/.test(pathname) || /^\/organizations\/[^/]+\/support(?:\/[^/]+)?\/?$/.test(pathname);
+  const isNotificationsSurface = pathname === "/notifications";
+  const isAccountSurface = pathname === "/account";
   const usesAfterhoursChrome =
-    isPublicSurface || isCustomerOrderSurface || isCustomerTicketSurface || isCheckoutSurface || isOrganizationSurface;
+    isPublicSurface || isCustomerOrderSurface || isCustomerTicketSurface || isCheckoutSurface || isOrganizationSurface || isOrganizerEventSurface || isScannerSurface || isSuperAdminSurface || isSupportSurface || isNotificationsSurface || isAccountSurface;
   const { status, user, logout, isLoggingOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -103,7 +109,7 @@ export function Layout({ children }: LayoutProps) {
 
   return (
     <div
-      className={`${styles.shell} ${usesAfterhoursChrome ? `${afterhours.theme} ${styles.publicChrome}` : ""} ${isHome ? styles.homeShell : ""} ${isOrganizationSurface ? styles.organizationChrome : ""}`}
+      className={`${styles.shell} ${usesAfterhoursChrome ? `${afterhours.theme} ${styles.publicChrome}` : ""} ${isHome ? styles.homeShell : ""} ${isOrganizationSurface || isOrganizerEventSurface || isScannerSurface || isSuperAdminSurface || isSupportSurface || isNotificationsSurface || isAccountSurface ? styles.organizationChrome : ""}`}
     >
       {usesAfterhoursChrome ? (
         <a href="#main-content" className={styles.skipLink}>

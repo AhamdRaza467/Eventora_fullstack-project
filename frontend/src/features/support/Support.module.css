@@ -1,0 +1,531 @@
+.page {
+  composes: page from '../org-dashboard/OrganizationManagement.module.css';
+  animation: none;
+}
+.headerRow {
+  composes: headerRow from '../org-dashboard/OrganizationManagement.module.css';
+}
+.headerActions {
+  composes: headerActions from '../org-dashboard/OrganizationManagement.module.css';
+}
+.pageHeading {
+  composes: pageHeading from '../org-dashboard/OrganizationManagement.module.css';
+  padding: 26px;
+  animation: supportEnter 200ms ease-out;
+}
+.title {
+  composes: title from '../org-dashboard/OrganizationManagement.module.css';
+  font-size: clamp(27px, 3vw, 35px);
+}
+.kicker {
+  composes: kicker from '../org-dashboard/OrganizationManagement.module.css';
+}
+.subtitle {
+  composes: subtitle from '../org-dashboard/OrganizationManagement.module.css';
+  padding-top: 10px;
+}
+.backLink {
+  composes: backLink from '../org-dashboard/OrganizationManagement.module.css';
+}
+.card {
+  composes: card from '../org-dashboard/OrganizationManagement.module.css';
+  padding: 24px;
+}
+.sectionTitle {
+  composes: sectionTitle from '../org-dashboard/OrganizationManagement.module.css';
+}
+.helperText {
+  composes: helperText from '../org-dashboard/OrganizationManagement.module.css';
+}
+.muted {
+  composes: descText from '../org-dashboard/OrganizationManagement.module.css';
+}
+.primaryBtn {
+  composes: primaryBtn from '../org-dashboard/OrganizationManagement.module.css';
+}
+.secondaryBtn {
+  composes: secondaryBtn from '../org-dashboard/OrganizationManagement.module.css';
+}
+.input {
+  composes: input from '../org-dashboard/OrganizationManagement.module.css';
+}
+.select {
+  composes: select from '../org-dashboard/OrganizationManagement.module.css';
+}
+.field {
+  composes: field from '../org-dashboard/OrganizationManagement.module.css';
+}
+.labelText {
+  composes: labelText from '../org-dashboard/OrganizationManagement.module.css';
+}
+.form {
+  composes: form from '../org-dashboard/OrganizationManagement.module.css';
+}
+.pagination {
+  composes: pagination from '../org-dashboard/OrganizationManagement.module.css';
+  font-size: 12px;
+}
+.badgePaid {
+  composes: badgeActive from '../org-dashboard/OrganizationManagement.module.css';
+}
+.badgePending {
+  composes: badgeSuspended from '../org-dashboard/OrganizationManagement.module.css';
+}
+.badgeReview {
+  composes: badgeRole from '../org-dashboard/OrganizationManagement.module.css';
+}
+.mono {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pageHeading .helperText {
+  color: var(--ah-stage-muted);
+}
+.card .kicker {
+  color: var(--ah-violet);
+}
+.card .sectionTitle {
+  overflow-wrap: anywhere;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.6fr);
+  gap: 24px;
+  align-items: start;
+}
+.conversationWorkspace {
+  grid-template-columns: 290px minmax(0, 1fr);
+}
+.inboxPane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 20px;
+  padding: 20px;
+  background: var(--ah-panel);
+  border: 1px solid var(--ah-line);
+  border-radius: 20px;
+}
+.inboxHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.newRequestLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ah-violet);
+  text-decoration: none;
+}
+.newRequestLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.threadList {
+  display: grid;
+  gap: 18px;
+}
+.threadItems {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.threadLink {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e0d8eb;
+  border-left: 3px solid transparent;
+  border-radius: 12px;
+  color: var(--ah-ink);
+  background: #faf8fd;
+  text-decoration: none;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+.threadLink:hover {
+  background: #f0eafa;
+  border-color: #c7b3e7;
+}
+.threadSelected,
+.threadSelected:hover {
+  border-left-color: var(--ah-violet);
+  background: #eee7fb;
+  border-color: #b49adf;
+}
+.threadTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.threadName {
+  font: 600 16px/1.4 var(--ah-heading);
+  overflow-wrap: anywhere;
+}
+.unreadBadge {
+  color: #604007;
+  background: #fff0c9;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 9px;
+  font-weight: 700;
+}
+.threadContext {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ah-muted);
+  overflow-wrap: anywhere;
+}
+.threadPreview {
+  color: var(--ah-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.threadBottom {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.threadBottom time {
+  flex: 1 1 100%;
+  color: var(--ah-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.selectedContext {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 16px;
+  background: #eee7fb;
+  border: 1px solid #b49adf;
+  border-left: 3px solid var(--ah-violet);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--ah-line);
+  border-radius: 9px;
+  color: var(--ah-muted);
+  background: #fff;
+  font: 600 12px/1.4 var(--ah-body);
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    transform 180ms ease;
+}
+.chip:hover {
+  background: #f0eafa;
+}
+.chipActive,
+.chipActive:hover {
+  color: #fff;
+  background: var(--ah-violet);
+  border-color: var(--ah-violet);
+}
+.chip:active {
+  transform: scale(0.98);
+}
+.requestPane,
+.conversationPane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 20px;
+}
+.requestPane {
+  scroll-margin-top: 110px;
+}
+.requestPlaceholder {
+  composes: card from '../org-dashboard/OrganizationManagement.module.css';
+  justify-content: center;
+  min-height: 360px;
+}
+.requestPlaceholder .kicker {
+  color: var(--ah-violet);
+}
+.requestPlaceholder p {
+  max-width: 52ch;
+  color: var(--ah-muted);
+}
+.form textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+.conversationPane > .pageHeading {
+  padding: 24px;
+}
+.conversationGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.messagesCard {
+  gap: 18px;
+  padding: 20px;
+}
+.messageHistory {
+  max-height: 620px;
+  height: clamp(340px, 58vh, 620px);
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding: 12px 8px;
+  border: 1px solid #e7e0ef;
+  border-radius: 14px;
+  background: #f7f4fb;
+}
+.messageLog {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 100%;
+}
+.messageBubble {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: fit-content;
+  max-width: 90%;
+  padding: 16px;
+  border: 1px solid #dcd3e8;
+  border-radius: 16px 16px 16px 4px;
+  color: var(--ah-ink);
+  background: #fff;
+  overflow-wrap: anywhere;
+  animation: messageEnter 160ms ease-out;
+}
+.messageOwn {
+  align-self: flex-end;
+  color: #fff;
+  background: var(--ah-violet);
+  border-color: var(--ah-violet);
+  border-radius: 16px 16px 4px 16px;
+}
+.messageMeta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+}
+.messageMeta .helperText {
+  font-size: 11px;
+}
+.messageOwn .helperText {
+  color: #e6dcff;
+}
+.messageBody {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.composer {
+  padding-top: 18px;
+  border-top: 1px solid var(--ah-line);
+  gap: 14px;
+}
+.composer .input {
+  background: #fff;
+}
+.composer > div {
+  display: flex;
+  justify-content: flex-end;
+}
+.summaryCard {
+  composes: card from '../org-dashboard/OrganizationManagement.module.css';
+  padding: 22px;
+}
+.summaryCard .sectionTitle {
+  font-size: 19px;
+}
+.dl {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.dlRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e6e0ef;
+}
+.dlRow:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.dlRow dt {
+  flex: 0 1 110px;
+  font-size: 12px;
+}
+.dlRow dd {
+  flex: 1;
+  text-align: right;
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.summaryCard a {
+  color: var(--ah-violet);
+}
+.summaryCard a.primaryBtn {
+  color: #fff;
+}
+.contextSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ah-line);
+}
+.subsectionTitle {
+  composes: sectionTitle from '../org-dashboard/OrganizationManagement.module.css';
+  font-size: 16px;
+}
+.page a:not([class]) {
+  color: var(--ah-violet);
+  text-underline-offset: 4px;
+}
+@media (min-width: 1400px) {
+  .conversationGrid {
+    grid-template-columns: minmax(0, 1fr) 230px;
+  }
+  .summaryCard {
+    padding: 18px;
+  }
+  .summaryCard .dlRow {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .summaryCard .dlRow dt {
+    flex-basis: auto;
+  }
+  .summaryCard .dlRow dd {
+    text-align: left;
+  }
+}
+@media (max-width: 1000px) {
+  .workspace {
+    grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+    gap: 18px;
+  }
+}
+@media (max-width: 850px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desktopInbox {
+    display: none;
+  }
+  .requestPlaceholder {
+    min-height: 240px;
+  }
+}
+@media (max-width: 600px) {
+  .pageHeading,
+  .conversationPane > .pageHeading {
+    padding: 24px 20px;
+  }
+  .card,
+  .summaryCard,
+  .inboxPane {
+    padding: 20px;
+    border-radius: 16px;
+  }
+  .threadLink {
+    padding: 14px;
+  }
+  .messagesCard {
+    padding: 14px;
+  }
+  .messageBubble {
+    max-width: 95%;
+    padding: 14px;
+  }
+  .messageMeta {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .messageHistory {
+    height: clamp(320px, 56vh, 520px);
+    padding: 12px 6px;
+  }
+  .composer .primaryBtn {
+    width: 100%;
+  }
+  .headerRow > .secondaryBtn {
+    width: 100%;
+  }
+  .inboxPane .headerActions {
+    gap: 8px;
+  }
+  .inboxPane .headerActions button {
+    padding-inline: 14px;
+  }
+  .dlRow {
+    flex-wrap: wrap;
+  }
+}
+@keyframes supportEnter {
+  from {
+    opacity: 0.85;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes messageEnter {
+  from {
+    opacity: 0.9;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .page * {
+    animation: none;
+    transition: none;
+    scroll-behavior: auto;
+  }
+  .chip:active {
+    transform: none;
+  }
+}

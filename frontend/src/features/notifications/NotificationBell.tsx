@@ -22,6 +22,7 @@ export function NotificationBell() {
       aria-label={
         count > 0 ? `Notifications (${count} unread)` : 'Notifications'
       }
+      aria-current={isActive ? 'page' : undefined}
       className={`${styles.bellLink} ${isActive ? styles.bellLinkActive : ''}`}
     >
       <svg
@@ -37,9 +38,7 @@ export function NotificationBell() {
         <path d="M13.73 21a2 2 0 0 1-3.46 0" />
       </svg>
       {count > 0 ? (
-        <span className={styles.bellBadge}>
-          {count > 99 ? '99+' : count}
-        </span>
+        <span className={styles.bellBadge}>{count > 99 ? '99+' : count}</span>
       ) : null}
     </Link>
   );

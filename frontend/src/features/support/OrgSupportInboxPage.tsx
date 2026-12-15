@@ -2,17 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
-import {
-  formatConversationStatus,
-  formatOrderStatus,
-  formatPaymentStatus,
-} from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
-import { formatEventDateTime, formatPricePkr } from '../events/events.formatters';
 import { fetchOrganizationDetails } from '../org-dashboard/organizations.api';
-import orderStyles from '../orders/Orders.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import { OrganizationLoading } from '../org-dashboard/OrganizationLoading';
+import styles from './Support.module.css';
 import { fetchOrgSupportInbox } from './support.api';
 import type { ConversationStatus } from './support.types';
+import { SupportThreadList } from './SupportInbox';
 
 const STATUS_TABS: Array<{ label: string; value: ConversationStatus | '' }> = [
   { label: 'All', value: '' },
@@ -20,12 +17,6 @@ const STATUS_TABS: Array<{ label: string; value: ConversationStatus | '' }> = [
   { label: 'In Progress', value: 'IN_PROGRESS' },
   { label: 'Resolved', value: 'RESOLVED' },
 ];
-
-function badgeForStatus(status: ConversationStatus): string {
-  if (status === 'RESOLVED') return orderStyles.badgePaid;
-  if (status === 'IN_PROGRESS') return orderStyles.badgePending;
-  return orderStyles.badgeReview;
-}
 
 export function OrgSupportInboxPage() {
   const { organizationId = '' } = useParams();
@@ -52,13 +43,17 @@ export function OrgSupportInboxPage() {
   });
 
   if (orgQuery.isLoading) {
-    return <div className={orderStyles.card}>Loading support inbox…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <OrganizationLoading message="Loading support inbox…" />
+      </section>
+    );
   }
 
   if (orgQuery.isError || !orgQuery.data) {
     return (
-      <section className={orderStyles.page}>
-        <Link to="/organizations" className={orderStyles.backLink}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <Link to="/organizations" className={styles.backLink}>
           ← Back to Organizations
         </Link>
         <AuthBanner
@@ -79,122 +74,110 @@ export function OrgSupportInboxPage() {
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
 
   return (
-    <section className={orderStyles.page}>
-      <div className={orderStyles.headerRow}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <header className={`${styles.headerRow} ${styles.pageHeading}`}>
         <div>
-          <Link to={`/organizations/${org.id}`} className={orderStyles.backLink}>
+          <Link to={`/organizations/${org.id}`} className={styles.backLink}>
             ← Back to {org.name}
           </Link>
-          <span
-            className={orderStyles.kicker}
-            style={{ display: 'block', marginTop: '0.5rem' }}
-          >
-            ORGANIZATION SUPPORT INBOX
-          </span>
-          <h1 className={orderStyles.title}>{org.name} — Support</h1>
-          <p className={orderStyles.subtitle}>
+          <span className={styles.kicker}>ORGANIZATION SUPPORT INBOX</span>
+          <h1 className={styles.title}>{org.name} — Support</h1>
+          <p className={styles.subtitle}>
             Customer messages sorted by latest activity. Support remains active
             even if an organization is suspended.
           </p>
         </div>
-      </div>
-
-      <div className={orderStyles.filterRow} role="group" aria-label="Filter support threads by status">
-        {STATUS_TABS.map((tab) => (
-          <button
-            key={tab.label}
-            type="button"
-            onClick={() => {
-              setStatusFilter(tab.value);
-              setPage(1);
-            }}
-            className={`${orderStyles.chip} ${
-              statusFilter === tab.value ? orderStyles.chipActive : ''
-            }`}
+      </header>
+      <div className={styles.workspace}>
+        <section
+          className={styles.inboxPane}
+          aria-label="Organization support inbox"
+        >
+          <h2 className={styles.sectionTitle}>Inbox</h2>
+          <div
+            className={styles.filterRow}
+            role="group"
+            aria-label="Filter support threads by status"
           >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {inboxQuery.isError ? (
-        <AuthBanner
-          tone="error"
-          message={parseApiError(inboxQuery.error).message}
-        />
-      ) : inboxQuery.isLoading ? (
-        <div className={orderStyles.card}>Loading inbox conversations…</div>
-      ) : threads.length === 0 ? (
-        <div className={orderStyles.card}>
-          <h2 className={orderStyles.sectionTitle}>Inbox Empty</h2>
-          <p className={orderStyles.muted}>
-            No customer support conversations match this filter right now.
-          </p>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {threads.map((conv) => (
-            <article key={conv.id} className={orderStyles.card}>
-              <div className={orderStyles.headerRow}>
-                <div>
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <h2 className={orderStyles.sectionTitle}>
-                      {conv.customer.name}
-                    </h2>
-                    {conv.unread ? (
-                      <span className={orderStyles.badgePending}>UNREAD</span>
-                    ) : null}
-                  </div>
-                  <p className={orderStyles.helperText}>
-                    {conv.order
-                      ? `Order ${conv.order.id.slice(0, 8)}… · ${formatOrderStatus(conv.order.status)} · ${formatPricePkr(conv.order.amountPaisa)} · Payment: ${formatPaymentStatus(conv.order.paymentStatus)}`
-                      : 'General inquiry (no linked order)'}{' '}
-                    · Updated {formatEventDateTime(conv.lastMessageAt)}
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                  <span className={badgeForStatus(conv.status)}>
-                    {formatConversationStatus(conv.status)}
-                  </span>
-                  <Link
-                    to={`/organizations/${org.id}/support/${conv.id}`}
-                    className={orderStyles.primaryBtn}
-                  >
-                    Open Thread →
-                  </Link>
-                </div>
-              </div>
-            </article>
-          ))}
-
-          {meta && meta.total > meta.limit ? (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className={orderStyles.helperText}>
-                Page {meta.page} of {totalPages} ({meta.total} conversations)
-              </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  type="button"
-                  className={orderStyles.secondaryBtn}
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  className={orderStyles.secondaryBtn}
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  Next
-                </button>
-              </div>
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.label}
+                type="button"
+                aria-pressed={statusFilter === tab.value}
+                onClick={() => {
+                  setStatusFilter(tab.value);
+                  setPage(1);
+                }}
+                className={`${styles.chip} ${statusFilter === tab.value ? styles.chipActive : ''}`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          {inboxQuery.isError ? (
+            <AuthBanner
+              tone="error"
+              message={parseApiError(inboxQuery.error).message}
+            />
+          ) : inboxQuery.isLoading ? (
+            <OrganizationLoading message="Loading inbox conversations…" />
+          ) : threads.length === 0 ? (
+            <div>
+              <h2 className={styles.sectionTitle}>Inbox Empty</h2>
+              <p className={styles.muted}>
+                No customer support conversations match this filter right now.
+              </p>
             </div>
-          ) : null}
-        </div>
-      )}
+          ) : (
+            <>
+              <SupportThreadList
+                threads={threads}
+                view="organization"
+                organizationId={org.id}
+              />
+              {meta && meta.total > meta.limit ? (
+                <div className={styles.pagination}>
+                  <span className={styles.helperText}>
+                    Page {meta.page} of {totalPages} ({meta.total}{' '}
+                    conversations)
+                  </span>
+                  <div className={styles.headerActions}>
+                    <button
+                      type="button"
+                      className={styles.secondaryBtn}
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.secondaryBtn}
+                      disabled={page >= totalPages}
+                      onClick={() =>
+                        setPage((p) => Math.min(totalPages, p + 1))
+                      }
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
+        </section>
+        <section
+          className={styles.requestPlaceholder}
+          aria-label="Conversation workspace"
+        >
+          <span className={styles.kicker}>SUPPORT WORKSPACE</span>
+          <h2 className={styles.sectionTitle}>Select a conversation</h2>
+          <p>
+            Open a thread from the inbox to read the message history, reply to
+            the customer, and use the existing conversation actions.
+          </p>
+        </section>
+      </div>
     </section>
   );
 }

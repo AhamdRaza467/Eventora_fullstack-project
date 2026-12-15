@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
 import { formatOrganizationStatus } from '../../utils/status-labels';
+import afterhours from '../../styles/Afterhours.module.css';
 import { AuthBanner } from '../auth/components/AuthBanner';
+import { OrganizationLoading } from '../org-dashboard/OrganizationLoading';
 import type { OrganizationStatus } from '../org-dashboard/organizations.types';
 import {
   fetchAdminOrganizations,
@@ -75,14 +77,16 @@ export function AdminOrganizationsPage() {
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
 
   return (
-    <section className={styles.page}>
-      <div className={styles.headerRow}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <header className={`${styles.headerRow} ${styles.pageHeading}`}>
         <div>
-          <span className={styles.kicker}>SUPER ADMIN · PLATFORM MODERATION</span>
+          <span className={styles.kicker}>
+            SUPER ADMIN · PLATFORM MODERATION
+          </span>
           <div className={styles.titleRow}>
             <h1 className={styles.title}>Platform Organizations</h1>
             {meta ? (
-              <span className={styles.countPill}>{meta.total} TOTAL</span>
+              <span className={styles.countPill}>{meta.total} IN RESULTS</span>
             ) : null}
           </div>
           <p className={styles.subtitle}>
@@ -90,27 +94,31 @@ export function AdminOrganizationsPage() {
             all historical orders and issued tickets.
           </p>
         </div>
-
-        <div className={styles.filterGroup} role="group" aria-label="Filter by status">
-          {(['ALL', 'ACTIVE', 'SUSPENDED'] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => {
-                setFilter(option);
-                setPage(1);
-                setActionFeedback(null);
-              }}
-              className={`${styles.filterBtn} ${filter === option ? styles.filterBtnActive : ''}`}
-            >
-              {option === 'ALL'
-                ? 'All'
-                : option === 'ACTIVE'
-                  ? 'Active'
-                  : 'Suspended'}
-            </button>
-          ))}
-        </div>
+      </header>
+      <div
+        className={styles.filterGroup}
+        role="group"
+        aria-label="Filter by status"
+      >
+        {(['ALL', 'ACTIVE', 'SUSPENDED'] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={filter === option}
+            onClick={() => {
+              setFilter(option);
+              setPage(1);
+              setActionFeedback(null);
+            }}
+            className={`${styles.filterBtn} ${filter === option ? styles.filterBtnActive : ''}`}
+          >
+            {option === 'ALL'
+              ? 'All'
+              : option === 'ACTIVE'
+                ? 'Active'
+                : 'Suspended'}
+          </button>
+        ))}
       </div>
 
       {actionFeedback ? (
@@ -129,36 +137,57 @@ export function AdminOrganizationsPage() {
 
       <div className={styles.card}>
         {listQuery.isLoading ? (
-          <div className={styles.emptyState}>Loading organizations…</div>
+          <div className={styles.loading}>
+            <OrganizationLoading message="Loading organizations…" />
+          </div>
         ) : items.length === 0 ? (
-          <div className={styles.emptyState}>
+          <div className={styles.emptyState} role="status">
             No organizations match the selected filter.
           </div>
         ) : (
           <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Organization</th>
-                  <th>Slug</th>
-                  <th>Status</th>
-                  <th>Events</th>
-                  <th>Created</th>
-                  <th>Action</th>
+            <table className={styles.table} role="table">
+              <caption className={styles.srOnly}>
+                Platform organization results
+              </caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">
+                    Organization
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Slug
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Status
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Events
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Created
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Action
+                  </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {items.map((org) => {
                   const isBusy = pendingOrgId === org.id;
                   return (
-                    <tr key={org.id}>
-                      <td>
+                    <tr key={org.id} role="row">
+                      <td role="cell" data-label="Organization">
                         <strong>{org.name}</strong>
                       </td>
-                      <td className={styles.mono}>
+                      <td
+                        className={styles.mono}
+                        role="cell"
+                        data-label="Public page"
+                      >
                         <Link to={`/o/${org.slug}`}>/o/{org.slug}</Link>
                       </td>
-                      <td>
+                      <td role="cell" data-label="Status">
                         <span
                           className={
                             org.status === 'ACTIVE'
@@ -169,15 +198,27 @@ export function AdminOrganizationsPage() {
                           {formatOrganizationStatus(org.status)}
                         </span>
                       </td>
-                      <td className={styles.mono}>{org.eventsCount}</td>
-                      <td className={styles.mono}>
+                      <td
+                        className={styles.mono}
+                        role="cell"
+                        data-label="Events"
+                      >
+                        {org.eventsCount}
+                      </td>
+                      <td
+                        className={styles.mono}
+                        role="cell"
+                        data-label="Created"
+                      >
                         {formatDate(org.createdAt)}
                       </td>
-                      <td>
+                      <td role="cell" data-label="Action">
                         {org.status === 'ACTIVE' ? (
                           <button
                             type="button"
                             className={styles.suspendBtn}
+                            aria-label={`Suspend ${org.name}`}
+                            aria-busy={isBusy}
                             disabled={isBusy}
                             onClick={() =>
                               statusMutation.mutate({
@@ -192,6 +233,8 @@ export function AdminOrganizationsPage() {
                           <button
                             type="button"
                             className={styles.reactivateBtn}
+                            aria-label={`Reactivate ${org.name}`}
+                            aria-busy={isBusy}
                             disabled={isBusy}
                             onClick={() =>
                               statusMutation.mutate({
@@ -218,7 +261,7 @@ export function AdminOrganizationsPage() {
           <span className={styles.mono}>
             Page {meta.page} of {totalPages} ({meta.total} total)
           </span>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div className={styles.pageActions}>
             <button
               type="button"
               className={styles.pageBtn}

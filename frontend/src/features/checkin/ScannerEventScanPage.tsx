@@ -1,13 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
 import { Html5Qrcode } from 'html5-qrcode';
-import { type ChangeEvent, type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ChangeEvent,
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
 import { formatCheckinScanResult } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
-import { formatEventDateRange, formatEventDateTime } from '../events/events.formatters';
-import orderStyles from '../orders/Orders.module.css';
-import checkinStyles from './Checkin.module.css';
+import {
+  formatEventDateRange,
+  formatEventDateTime,
+} from '../events/events.formatters';
+import afterhours from '../../styles/Afterhours.module.css';
+import { OrganizationLoading } from '../org-dashboard/OrganizationLoading';
+import styles from './Scanner.module.css';
 import { fetchMyAssignedScannerEvent, scanTicketQr } from './checkin.api';
 import type { CheckinScanResult, ScanQrResponse } from './checkin.types';
 import { describeScanWindow } from './checkin.utils';
@@ -19,9 +31,9 @@ interface ScanHistoryEntry {
 }
 
 function getResultCardStyle(result: CheckinScanResult): string {
-  if (result === 'VALID') return checkinStyles.resultCardValid;
-  if (result === 'ALREADY_USED') return checkinStyles.resultCardWarning;
-  return checkinStyles.resultCardError;
+  if (result === 'VALID') return styles.resultCardValid;
+  if (result === 'ALREADY_USED') return styles.resultCardWarning;
+  return styles.resultCardError;
 }
 
 function getResultHeadline(response: ScanQrResponse): string {
@@ -186,32 +198,30 @@ export function ScannerEventScanPage() {
   }
 
   return (
-    <section className={orderStyles.page}>
-      <div className={orderStyles.headerRow}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <header className={`${styles.headerRow} ${styles.pageHeading}`}>
         <div>
-          <Link to="/scanner" className={orderStyles.backLink}>
+          <Link to="/scanner" className={styles.backLink}>
             ← Back to Assigned Events
           </Link>
-          <span
-            className={orderStyles.kicker}
-            style={{ display: 'block', marginTop: '0.5rem' }}
-          >
-            ONLINE QR CHECK-IN
-          </span>
-          <h1 className={orderStyles.title}>
-            {matchedAssignment ? matchedAssignment.event.title : 'Event Check-in Scanner'}
+          <span className={styles.kicker}>ONLINE QR CHECK-IN</span>
+          <h1 className={styles.title}>
+            {matchedAssignment
+              ? matchedAssignment.event.title
+              : 'Event Check-in Scanner'}
           </h1>
           {matchedAssignment ? (
-            <p className={orderStyles.subtitle}>
-              {matchedAssignment.organizationName} · {matchedAssignment.event.venue} ·{' '}
+            <p className={styles.subtitle}>
+              {matchedAssignment.organizationName} ·{' '}
+              {matchedAssignment.event.venue} ·{' '}
               {formatEventDateRange(
                 matchedAssignment.event.startTime,
                 matchedAssignment.event.endTime,
               )}
             </p>
           ) : (
-            <p className={orderStyles.subtitle}>
-              Event ID: <span className={orderStyles.mono}>{eventId}</span>
+            <p className={styles.subtitle}>
+              Event ID: <span className={styles.mono}>{eventId}</span>
             </p>
           )}
         </div>
@@ -220,16 +230,20 @@ export function ScannerEventScanPage() {
           <span
             className={
               windowInfo.tone === 'open'
-                ? orderStyles.badgePaid
+                ? styles.badgePaid
                 : windowInfo.tone === 'pending'
-                  ? orderStyles.badgePending
-                  : orderStyles.badgeExpired
+                  ? styles.badgePending
+                  : styles.badgeExpired
             }
           >
             {windowInfo.label}
           </span>
         ) : null}
-      </div>
+      </header>
+
+      {assignedQuery.isLoading ? (
+        <OrganizationLoading message="Loading scanner assignment…" />
+      ) : null}
 
       {assignedQuery.isError ? (
         <AuthBanner
@@ -237,7 +251,7 @@ export function ScannerEventScanPage() {
           title="No Active Scanner Assignment"
           message={parseApiError(assignedQuery.error).message}
           action={
-            <Link to="/scanner" className={orderStyles.secondaryBtn}>
+            <Link to="/scanner" className={styles.secondaryBtn}>
               ← Back to Assigned Events
             </Link>
           }
@@ -255,22 +269,22 @@ export function ScannerEventScanPage() {
       {requestError ? <AuthBanner tone="error" message={requestError} /> : null}
       {cameraError ? <AuthBanner tone="warning" message={cameraError} /> : null}
 
-      <div className={orderStyles.layoutGrid}>
-        <div className={orderStyles.card}>
-          <div className={orderStyles.headerRow}>
+      <div className={styles.layoutGrid}>
+        <div className={`${styles.card} ${styles.cameraCard}`}>
+          <div className={styles.headerRow}>
             <div>
-              <h2 className={orderStyles.sectionTitle}>Camera &amp; QR Input</h2>
-              <p className={orderStyles.helperText}>
+              <h2 className={styles.sectionTitle}>Camera &amp; QR Input</h2>
+              <p className={styles.helperText}>
                 Online verification only. Check the attendee&apos;s student card
                 against the verified ticket details.
               </p>
             </div>
-            <div className={checkinStyles.cameraControls}>
+            <div className={styles.cameraControls}>
               {cameraActive ? (
                 <button
                   type="button"
                   onClick={() => void stopCamera()}
-                  className={orderStyles.secondaryBtn}
+                  className={styles.secondaryBtn}
                 >
                   Stop Camera
                 </button>
@@ -278,39 +292,42 @@ export function ScannerEventScanPage() {
                 <button
                   type="button"
                   onClick={() => void handleStartCamera()}
-                  className={orderStyles.primaryBtn}
+                  className={styles.primaryBtn}
                 >
                   Start Camera Scan
                 </button>
               )}
-              <label className={orderStyles.secondaryBtn} style={{ cursor: 'pointer' }}>
+              <label className={`${styles.secondaryBtn} ${styles.fileControl}`}>
                 Scan QR Image
                 <input
                   type="file"
                   accept="image/*"
                   onChange={(e) => void handleImageUpload(e)}
-                  style={{ display: 'none' }}
+                  className={styles.fileInput}
                 />
               </label>
             </div>
           </div>
 
-          <div className={checkinStyles.scannerViewport}>
-            <div id={readerDomId} style={{ width: '100%' }} />
+          <div
+            className={`${styles.scannerViewport} ${cameraActive ? styles.cameraLive : ''}`}
+          >
+            <div id={readerDomId} className={styles.reader} />
             {!cameraActive ? (
-              <p style={{ padding: '1rem', textAlign: 'center', fontSize: '0.9rem' }}>
-                Camera preview paused. Click &ldquo;Start Camera Scan&rdquo;, upload
-                a QR image, or enter a QR credential below.
+              <p className={styles.pausedHint}>
+                Camera preview paused. Click &ldquo;Start Camera Scan&rdquo;,
+                upload a QR image, or enter a QR credential below.
               </p>
             ) : null}
           </div>
 
           <form
             onSubmit={(e) => void handleManualSubmit(e)}
-            className={checkinStyles.inlineForm}
+            aria-busy={scanBusy}
+            className={styles.inlineForm}
           >
-            <label className={checkinStyles.inlineField}>
-              <span className={orderStyles.labelText}>
+            <label className={styles.inlineField}>
+              <span className={styles.labelText}>
                 Manual QR credential fallback
               </span>
               <input
@@ -319,64 +336,76 @@ export function ScannerEventScanPage() {
                 placeholder="ticket-uuid.hmac-signature"
                 value={manualQr}
                 onChange={(e) => setManualQr(e.target.value)}
-                className={`${orderStyles.input} ${orderStyles.mono}`}
+                className={`${styles.input} ${styles.mono}`}
               />
             </label>
             <button
               type="submit"
               disabled={scanBusy || !manualQr.trim()}
-              className={orderStyles.primaryBtn}
+              className={styles.primaryBtn}
             >
               {scanBusy ? 'Verifying…' : 'Verify & Check In'}
             </button>
           </form>
         </div>
 
-        <aside className={orderStyles.summaryCard}>
-          <h2 className={orderStyles.sectionTitle}>Latest Scan Result</h2>
+        <aside
+          className={styles.summaryCard}
+          aria-labelledby="scanner-result-title"
+          aria-busy={scanBusy}
+        >
+          <h2 id="scanner-result-title" className={styles.sectionTitle}>
+            Latest Scan Result
+          </h2>
 
           {!latestResult ? (
-            <p className={orderStyles.muted}>
+            <p className={styles.muted}>
               Scan a ticket QR code to view live check-in verification status.
             </p>
           ) : (
-            <div className={getResultCardStyle(latestResult.result)} role="status">
-              <span className={checkinStyles.resultCode}>
+            <div
+              className={getResultCardStyle(latestResult.result)}
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <span className={styles.resultCode}>
                 {formatCheckinScanResult(latestResult.result)}
               </span>
-              <div className={checkinStyles.resultHeadline}>
+              <div className={styles.resultHeadline}>
                 {getResultHeadline(latestResult)}
               </div>
 
               {latestResult.result === 'VALID' && latestResult.ticket ? (
                 <>
-                  <dl className={orderStyles.dl}>
-                    <div className={orderStyles.dlRow}>
+                  <dl className={styles.dl}>
+                    <div className={styles.dlRow}>
                       <dt>Attendee</dt>
                       <dd>
                         <strong>{latestResult.ticket.attendeeName}</strong>
                       </dd>
                     </div>
-                    <div className={orderStyles.dlRow}>
+                    <div className={styles.dlRow}>
                       <dt>Ticket tier</dt>
                       <dd>{latestResult.ticket.ticketTypeName}</dd>
                     </div>
-                    <div className={orderStyles.dlRow}>
+                    <div className={styles.dlRow}>
                       <dt>Purchaser roll #</dt>
-                      <dd className={orderStyles.mono}>
-                        {latestResult.ticket.purchaserRollNumber ?? 'Not provided'}
+                      <dd className={styles.mono}>
+                        {latestResult.ticket.purchaserRollNumber ??
+                          'Not provided'}
                       </dd>
                     </div>
                     {latestResult.checkedInAt ? (
-                      <div className={orderStyles.dlRow}>
+                      <div className={styles.dlRow}>
                         <dt>Checked in</dt>
-                        <dd className={orderStyles.mono}>
+                        <dd className={styles.mono}>
                           {formatEventDateTime(latestResult.checkedInAt)}
                         </dd>
                       </div>
                     ) : null}
                   </dl>
-                  <p style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+                  <p className={styles.identityNote}>
                     Confirm the attendee&apos;s student card matches the holder
                     details before admitting entry.
                   </p>
@@ -384,17 +413,17 @@ export function ScannerEventScanPage() {
               ) : null}
 
               {latestResult.result === 'ALREADY_USED' ? (
-                <dl className={orderStyles.dl}>
+                <dl className={styles.dl}>
                   {latestResult.checkedInAt ? (
-                    <div className={orderStyles.dlRow}>
+                    <div className={styles.dlRow}>
                       <dt>Previously scanned</dt>
-                      <dd className={orderStyles.mono}>
+                      <dd className={styles.mono}>
                         {formatEventDateTime(latestResult.checkedInAt)}
                       </dd>
                     </div>
                   ) : null}
                   {latestResult.scannerName ? (
-                    <div className={orderStyles.dlRow}>
+                    <div className={styles.dlRow}>
                       <dt>Checked in by</dt>
                       <dd>{latestResult.scannerName}</dd>
                     </div>
@@ -403,23 +432,23 @@ export function ScannerEventScanPage() {
               ) : null}
 
               {latestResult.result === 'INVALID' ? (
-                <p style={{ fontSize: '0.9rem' }}>
+                <p className={styles.resultMessage}>
                   Signature mismatch or unrecognized ticket credential.
                 </p>
               ) : null}
               {latestResult.result === 'WRONG_EVENT' ? (
-                <p style={{ fontSize: '0.9rem' }}>
+                <p className={styles.resultMessage}>
                   This valid ticket belongs to a different Eventora event.
                 </p>
               ) : null}
               {latestResult.result === 'NOT_ELIGIBLE' ? (
-                <p style={{ fontSize: '0.9rem' }}>
+                <p className={styles.resultMessage}>
                   Ticket is voided, event is not published, or scan is outside
                   the 2-hour pre-start to event-end window.
                 </p>
               ) : null}
               {latestResult.result === 'NOT_ASSIGNED' ? (
-                <p style={{ fontSize: '0.9rem' }}>
+                <p className={styles.resultMessage}>
                   Your account no longer has an active scanner assignment for
                   this event.
                 </p>
@@ -428,31 +457,34 @@ export function ScannerEventScanPage() {
           )}
 
           {history.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <h3 className={orderStyles.sectionTitle} style={{ fontSize: '1rem' }}>
+            <div className={styles.history}>
+              <h3 className={styles.sectionTitle}>
                 Recent Session Scans ({history.length})
               </h3>
-              <ul className={checkinStyles.scanLogList}>
+              <ul className={styles.scanLogList}>
                 {history.map((entry) => (
-                  <li key={entry.id} className={checkinStyles.scanLogItem}>
+                  <li key={entry.id} className={styles.scanLogItem}>
                     <div>
                       <strong>
                         {formatCheckinScanResult(entry.response.result)}
                       </strong>
                       {entry.response.ticket ? (
-                        <div className={orderStyles.helperText}>
+                        <div className={styles.helperText}>
                           {entry.response.ticket.attendeeName} (
                           {entry.response.ticket.ticketTypeName})
                         </div>
                       ) : entry.response.scannerName ? (
-                        <div className={orderStyles.helperText}>
+                        <div className={styles.helperText}>
                           Used by {entry.response.scannerName}
                         </div>
                       ) : null}
                     </div>
-                    <span className={orderStyles.helperText}>
+                    <time
+                      dateTime={entry.scannedAt}
+                      className={styles.helperText}
+                    >
                       {new Date(entry.scannedAt).toLocaleTimeString()}
-                    </span>
+                    </time>
                   </li>
                 ))}
               </ul>

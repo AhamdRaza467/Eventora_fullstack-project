@@ -1,181 +1,309 @@
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+  composes: page from '../../org-dashboard/OrganizationManagement.module.css';
+  gap: 20px;
+  animation: accountEnter 220ms ease-out;
 }
-
 .hero {
-  background-color: var(--surface-warm);
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-md);
-  padding: 2rem;
+  composes: pageHeading from '../../org-dashboard/OrganizationManagement.module.css';
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 24px;
+  padding: 28px;
 }
-
+.welcome {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  flex: 1 1 480px;
+}
+.hero > .welcome {
+  flex: 1 1 480px;
+}
+.hero > .actions {
+  flex: 0 0 auto;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  width: 56px;
+  border: 1px solid #715e88;
+  border-radius: 18px;
+  background: #3c2857;
+  color: var(--ah-citron);
+  font: 500 28px/1 var(--ah-heading);
+}
 .kicker {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--primary);
-  display: block;
-  margin-bottom: 0.35rem;
+  composes: kicker from '../../org-dashboard/OrganizationManagement.module.css';
+  margin-bottom: 8px;
 }
-
 .title {
-  font-family: var(--font-headline);
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1.2;
+  composes: title from '../../org-dashboard/OrganizationManagement.module.css';
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -1px;
 }
-
 .subtitle {
-  margin-top: 0.4rem;
-  font-size: 0.9375rem;
-  color: var(--on-surface-variant);
-  max-width: 56ch;
+  composes: subtitle from '../../org-dashboard/OrganizationManagement.module.css';
+  max-width: 58ch;
+  padding-top: 10px;
+  font-size: 13px;
 }
-
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
   align-items: center;
+  gap: 10px;
 }
-
 .primaryBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0.5rem 1.125rem;
-  border: none;
-  border-radius: var(--radius);
-  background-color: var(--primary);
-  color: var(--on-primary);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
+  composes: primaryBtn from '../../org-dashboard/OrganizationManagement.module.css';
+  gap: 8px;
 }
-
-.primaryBtn:hover:not(:disabled) {
-  background-color: var(--primary-hover);
+.hero .primaryBtn {
+  border-color: #a68bdf;
 }
-
-.primaryBtn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .secondaryBtn {
-  display: inline-flex;
+  composes: secondaryBtn from '../../org-dashboard/OrganizationManagement.module.css';
+  white-space: nowrap;
+}
+.refreshStatus {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0.5rem 1.125rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius);
-  background-color: var(--surface);
-  color: var(--on-surface);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--ah-muted);
+  font-size: 12px;
 }
-
-.secondaryBtn:hover:not(:disabled) {
-  border-color: var(--on-surface);
+.refreshStatus > span {
+  color: var(--ah-violet);
+  font-size: 17px;
 }
-
-.secondaryBtn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
 }
-
-.card {
-  background-color: var(--surface);
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-md);
-  padding: 1.5rem;
+.sideColumn {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 20px;
 }
-
-.cardHeading {
-  font-family: var(--font-headline);
-  font-size: 1.25rem;
-  font-weight: 700;
+.card {
+  composes: card from '../../org-dashboard/OrganizationManagement.module.css';
+  padding: 24px;
+  gap: 20px;
 }
-
-.dl {
-  margin: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-
-.row {
+.cardHeader {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.sectionIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border: 1px solid #e0d5f4;
+  border-radius: 13px;
+  color: var(--ah-violet);
+  background: #f0eafa;
+}
+.cardHeading {
+  font: 600 20px/1.35 var(--ah-heading);
+  letter-spacing: -0.5px;
+}
+.helperText {
+  composes: helperText from '../../org-dashboard/OrganizationManagement.module.css';
+  padding-top: 5px;
+  font-size: 12px;
+}
+.dl {
+  display: grid;
+  margin: 0;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.6fr) minmax(0, 1fr);
   align-items: baseline;
-  gap: 1rem;
-  padding-bottom: 0.625rem;
-  border-bottom: 1px solid var(--outline-variant);
+  gap: 16px;
+  padding-block: 18px;
+  border-bottom: 1px solid #e9e4ef;
 }
-
+.row:first-child {
+  padding-top: 0;
+}
 .row:last-child {
-  border-bottom: none;
   padding-bottom: 0;
+  border-bottom: 0;
 }
-
 .dt {
-  font-size: 0.8125rem;
-  color: var(--on-surface-variant);
+  color: var(--ah-muted);
+  font-size: 12px;
 }
-
 .dd {
   margin: 0;
-  font-size: 0.875rem;
+  color: var(--ah-ink);
+  font-size: 14px;
   font-weight: 600;
-  color: var(--on-surface);
   text-align: right;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
-
 .mono {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
-
 .statusPill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.6rem;
-  border-radius: var(--radius-full);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  background-color: var(--success-container);
-  color: var(--on-success-container);
+  composes: badgeRole from '../../org-dashboard/OrganizationManagement.module.css';
 }
-
+.statusPill[data-status='ACTIVE'] {
+  background: #edf5df;
+  border-color: #c4d7a4;
+  color: #35501c;
+}
+.statusPill[data-status='PENDING_VERIFICATION'] {
+  background: #fff1dc;
+  border-color: #eccb97;
+  color: #754508;
+}
+.statusPill[data-status='SUSPENDED'] {
+  background: #fcebed;
+  border-color: #e8bcc4;
+  color: #9a2840;
+}
+.workspaceLinks {
+  display: grid;
+  gap: 9px;
+}
+.workspaceLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  border: 1px solid var(--ah-line);
+  border-radius: 13px;
+  padding: 12px 14px;
+  color: var(--ah-ink);
+  background: var(--ah-panel);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+.linkIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #f1edf8;
+  color: var(--ah-violet);
+  font: 500 20px/1 var(--ah-heading);
+}
+.linkHelp {
+  display: block;
+  padding-top: 2px;
+  color: var(--ah-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.linkArrow {
+  margin-left: auto;
+  color: var(--ah-violet);
+  font-size: 17px;
+}
+.workspacePrimary {
+  border-color: #c7b8e8;
+  background: #f8f5ff;
+  color: var(--ah-violet);
+}
+@media (hover: hover) {
+  .workspaceLink:hover {
+    background: #f0ebfa;
+    border-color: #b29bcf;
+    transform: translateY(-1px);
+  }
+}
+.workspaceLink:active {
+  transform: scale(0.99);
+}
+.accessCard {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.accessCard .cardHeading {
+  font-size: 17px;
+}
+@keyframes accountEnter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 850px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero {
+    gap: 20px;
+  }
+}
 @media (max-width: 600px) {
   .hero {
-    padding: 1.375rem;
+    padding: 22px;
+    border-radius: 20px;
   }
-
-  .title {
-    font-size: 1.625rem;
+  .welcome {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    font-size: 23px;
+  }
+  .card {
+    padding: 20px;
+    border-radius: 16px;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding-block: 14px;
+  }
+  .dd {
+    text-align: left;
+  }
+  .accessCard {
+    flex-wrap: wrap;
+  }
+  .workspaceLink {
+    padding-inline: 12px;
+  }
+  .cardHeading {
+    font-size: 19px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .page * {
+    animation: none;
+    transition: none;
+  }
+  .workspaceLink:hover,
+  .workspaceLink:active {
+    transform: none;
   }
 }

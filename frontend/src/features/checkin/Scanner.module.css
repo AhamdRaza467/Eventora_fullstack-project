@@ -1,0 +1,543 @@
+/* Scanner presentation is opt-in. The camera/reader subtree never animates. */
+.page {
+  composes: page from '../org-dashboard/OrganizationManagement.module.css';
+  animation: none;
+}
+.headerRow {
+  composes: headerRow from '../org-dashboard/OrganizationManagement.module.css';
+}
+.headerActions {
+  composes: headerActions from '../org-dashboard/OrganizationManagement.module.css';
+}
+.pageHeading {
+  composes: pageHeading from '../org-dashboard/OrganizationManagement.module.css';
+  padding: 28px;
+  border-radius: 20px;
+  animation: headingEnter 200ms ease-out;
+}
+.title {
+  composes: title from '../org-dashboard/OrganizationManagement.module.css';
+  font-size: clamp(27px, 3vw, 35px);
+}
+.kicker {
+  composes: kicker from '../org-dashboard/OrganizationManagement.module.css';
+}
+.subtitle {
+  composes: subtitle from '../org-dashboard/OrganizationManagement.module.css';
+  max-width: 72ch;
+  padding-top: 10px;
+}
+.backLink {
+  composes: backLink from '../org-dashboard/OrganizationManagement.module.css';
+}
+.card {
+  composes: card from '../org-dashboard/OrganizationManagement.module.css';
+  padding: 26px;
+}
+.sectionTitle {
+  composes: sectionTitle from '../org-dashboard/OrganizationManagement.module.css';
+}
+.muted {
+  composes: descText from '../org-dashboard/OrganizationManagement.module.css';
+}
+.helperText {
+  composes: helperText from '../org-dashboard/OrganizationManagement.module.css';
+}
+.labelText {
+  composes: labelText from '../org-dashboard/OrganizationManagement.module.css';
+}
+.input {
+  composes: input from '../org-dashboard/OrganizationManagement.module.css';
+}
+.primaryBtn {
+  composes: primaryBtn from '../org-dashboard/OrganizationManagement.module.css';
+  min-height: 48px;
+}
+.secondaryBtn {
+  composes: secondaryBtn from '../org-dashboard/OrganizationManagement.module.css';
+  min-height: 48px;
+}
+.pagination {
+  composes: pagination from '../org-dashboard/OrganizationManagement.module.css';
+}
+.emptyState {
+  composes: emptyState from '../org-dashboard/OrganizationManagement.module.css';
+}
+.stateMark {
+  composes: stateMark from '../org-dashboard/OrganizationManagement.module.css';
+}
+.srOnly {
+  composes: srOnly from '../org-dashboard/OrganizationManagement.module.css';
+}
+.badgePaid {
+  composes: badgeActive from '../org-dashboard/OrganizationManagement.module.css';
+  font-size: 12px;
+}
+.badgePending {
+  composes: badgeSuspended from '../org-dashboard/OrganizationManagement.module.css';
+  font-size: 12px;
+}
+.badgeExpired {
+  composes: badgeRole from '../org-dashboard/OrganizationManagement.module.css';
+  color: #61566d;
+  background: #eeeaf2;
+  border-color: #d2c8dd;
+  font-size: 12px;
+}
+.mono {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.pageHeading .backLink {
+  min-height: 32px;
+  margin-bottom: 12px;
+}
+.pageHeading .kicker {
+  margin-top: 4px;
+}
+.pageHeading > .headerActions {
+  flex: 0 1 auto;
+}
+.pageHeading .headerActions > a {
+  background: #fff;
+  color: var(--ah-ink);
+}
+.pageHeading > span {
+  max-width: 100%;
+}
+.assignmentList {
+  display: grid;
+  gap: 20px;
+}
+.assignmentCard {
+  border-left: 4px solid var(--ah-violet);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.assignmentCard .kicker {
+  color: var(--ah-violet);
+  margin-bottom: 8px;
+}
+.assignmentCard .sectionTitle {
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.assignmentActions {
+  display: flex;
+  flex: 0 1 290px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16px;
+}
+.assignmentActions > span {
+  text-align: center;
+}
+
+.layoutGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.cameraCard {
+  gap: 24px;
+}
+.cameraCard .headerRow {
+  gap: 20px;
+}
+.cameraCard .headerRow > div:first-child {
+  flex: 1 1 100%;
+}
+.cameraCard .sectionTitle {
+  margin-bottom: 8px;
+}
+.cameraControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.fileControl {
+  position: relative;
+  cursor: pointer;
+}
+.fileControl:focus-within {
+  outline: 3px solid var(--ah-focus);
+  outline-offset: 3px;
+}
+.fileInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.scannerViewport {
+  width: 100%;
+  min-height: clamp(280px, 30vw, 390px);
+  border: 2px solid #594d6d;
+  border-radius: 16px;
+  background: #1c142b;
+  color: #eee8f8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: border-color 180ms ease;
+}
+.cameraLive {
+  border-color: var(--ah-violet);
+}
+.reader {
+  width: 100%;
+}
+.pausedHint {
+  max-width: 40ch;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #d1c7e4;
+}
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+.inlineField {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.inlineField .input {
+  width: 100%;
+}
+.cameraCard .inlineForm {
+  padding-top: 22px;
+  border-top: 1px solid var(--ah-line);
+}
+.cameraCard .inlineForm .primaryBtn {
+  width: 100%;
+}
+.summaryCard {
+  composes: card from '../org-dashboard/OrganizationManagement.module.css';
+  padding: 24px;
+  border-top: 3px solid var(--ah-violet);
+}
+.resultCardValid,
+.resultCardWarning,
+.resultCardError {
+  padding: 22px;
+  border: 2px solid;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  animation: resultEnter 160ms ease-out;
+}
+.resultCardValid {
+  color: #234424;
+  background: #edf7ed;
+  border-color: #578358;
+}
+.resultCardWarning {
+  color: #694409;
+  background: #fff3d9;
+  border-color: #af7b24;
+}
+.resultCardError {
+  color: #86263c;
+  background: #fff0f3;
+  border-color: #ba5870;
+}
+.resultCode {
+  display: inline-flex;
+  width: fit-content;
+  padding: 5px 10px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  font: 700 11px/1.4 var(--ah-body);
+  letter-spacing: 0.06em;
+}
+.resultHeadline {
+  font: 600 clamp(23px, 2.6vw, 29px)/1.2 var(--ah-heading);
+  letter-spacing: -0.8px;
+}
+.resultMessage {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.identityNote {
+  font-size: 14px;
+  line-height: 1.65;
+  font-weight: 600;
+}
+.dl {
+  display: grid;
+  margin: 0;
+  gap: 14px;
+}
+.dlRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgb(32 24 47 / 16%);
+}
+.dlRow:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.dlRow dt {
+  font-size: 12px;
+}
+.dlRow dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.history {
+  display: grid;
+  gap: 14px;
+  padding-top: 22px;
+  border-top: 1px solid var(--ah-line);
+}
+.history .sectionTitle {
+  font-size: 17px;
+}
+.scanLogList {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 10px;
+}
+.scanLogItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: #f7f4fb;
+  border: 1px solid #e1d9ec;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.scanLogItem strong {
+  color: var(--ah-ink);
+  font-size: 13px;
+}
+.scanLogItem time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.scanLogItem .helperText {
+  font-size: 12px;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ah-line);
+  border-radius: 14px;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.table :is(th, td) {
+  padding: 16px;
+  border-bottom: 1px solid #e7e0ef;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.table th {
+  color: var(--ah-muted);
+  background: #f5f2fa;
+  font-size: 11px;
+  font-weight: 600;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table td:first-child {
+  max-width: 280px;
+}
+.table td:first-child strong {
+  font: 600 16px/1.4 var(--ah-heading);
+}
+.table td:first-child .mono {
+  font-size: 12px;
+  color: var(--ah-muted);
+}
+.table td:last-child .secondaryBtn {
+  color: #a32239;
+  border-color: #dfbac3;
+  background: #fff7f8;
+}
+
+@media (hover: hover) {
+  .assignmentCard:hover {
+    border-color: #b6a3d3;
+    box-shadow: 0 8px 20px rgb(37 23 62 / 5%);
+  }
+}
+@media (max-width: 1000px) {
+  .layoutGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .tableWrap {
+    border: 0;
+    overflow: visible;
+  }
+  .table,
+  .table tbody {
+    display: block;
+  }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .table tbody {
+    display: grid;
+    gap: 16px;
+  }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 18px;
+    border: 1px solid var(--ah-line);
+    border-radius: 14px;
+    background: #faf8fd;
+  }
+  .table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .table td:first-child,
+  .table td:last-child {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 6px;
+    color: var(--ah-muted);
+    font-size: 11px;
+  }
+  .table td:first-child::before,
+  .table td:last-child::before {
+    display: none;
+  }
+  .table td:last-child {
+    border-top: 1px solid var(--ah-line);
+    padding-top: 14px;
+  }
+}
+@media (max-width: 600px) {
+  .pageHeading {
+    padding: 24px 20px;
+  }
+  .card,
+  .summaryCard {
+    padding: 20px;
+    border-radius: 16px;
+  }
+  .cameraControls,
+  .cameraControls > *,
+  .inlineForm > button {
+    width: 100%;
+  }
+  .assignmentActions {
+    flex: 1 1 100%;
+    align-items: stretch;
+  }
+  .assignmentActions > span {
+    align-self: flex-start;
+  }
+  .assignmentActions > a {
+    width: 100%;
+  }
+  .scannerViewport {
+    min-height: 280px;
+  }
+  .pausedHint {
+    padding: 20px;
+    font-size: 13px;
+  }
+  .resultCardValid,
+  .resultCardWarning,
+  .resultCardError {
+    padding: 18px;
+  }
+  .scanLogItem {
+    flex-wrap: wrap;
+  }
+  .scanLogItem > div {
+    flex: 1 1 160px;
+  }
+  .pageHeading > .headerActions {
+    flex: 1 1 100%;
+  }
+  .pageHeading .headerActions > a {
+    flex: 1 1 100%;
+  }
+  .pagination {
+    align-items: flex-start;
+    gap: 16px;
+  }
+}
+@media (max-width: 380px) {
+  /* Leave room for the existing 240 px reader region at narrow mobile widths. */
+  .cameraCard {
+    padding: 12px;
+  }
+}
+
+@keyframes headingEnter {
+  from {
+    opacity: 0.8;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes resultEnter {
+  from {
+    opacity: 0.92;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .page * {
+    animation: none;
+    transition: none;
+  }
+}

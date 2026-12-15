@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { parseApiError } from '../../api/api-errors';
 import { formatNotificationType } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
+import { OrganizationLoading } from '../org-dashboard/OrganizationLoading';
 import {
   fetchNotifications,
   markAllNotificationsRead,
@@ -67,20 +68,47 @@ export function NotificationsPage() {
   const hasUnread = items.some((n) => n.readAt === null);
 
   return (
-    <section className={styles.page}>
-      <div className={styles.headerRow}>
+    <section className={styles.page} aria-labelledby="notifications-title">
+      <header className={styles.pageHeading}>
         <div>
-          <h1 className={styles.title}>Notifications</h1>
+          <span className={styles.kicker}>YOUR UPDATES</span>
+          <h1 id="notifications-title" className={styles.title}>
+            Notifications
+          </h1>
           <p className={styles.subtitle}>
             In-app updates for your tickets, orders, and organization activity.
           </p>
         </div>
+        <span className={styles.headingIcon} aria-hidden="true">
+          <svg
+            width="32"
+            height="32"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          >
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+        </span>
+      </header>
+
+      <div className={styles.headerRow}>
+        <div>
+          <h2 id="notification-feed-title" className={styles.sectionTitle}>
+            Activity feed
+          </h2>
+          <p className={styles.helperText}>Newest first · All times in PKT</p>
+        </div>
         <button
           type="button"
-          className={styles.secondaryBtn}
+          className={styles.primaryBtn}
           disabled={!hasUnread || markAllMutation.isPending}
           onClick={() => markAllMutation.mutate()}
+          aria-busy={markAllMutation.isPending}
         >
+          <span aria-hidden="true">✓</span>
           {markAllMutation.isPending ? 'Marking…' : 'Mark all as read'}
         </button>
       </div>
@@ -93,62 +121,127 @@ export function NotificationsPage() {
         />
       ) : null}
 
-      <div className={styles.listCard}>
-        {listQuery.isLoading ? (
-          <div className={styles.emptyState}>Loading notifications…</div>
-        ) : items.length === 0 ? (
-          <div className={styles.emptyState}>
-            You have no notifications yet.
-          </div>
-        ) : (
-          items.map((item) => {
-            const isUnread = item.readAt === null;
-            return (
-              <div
-                key={item.id}
-                className={`${styles.item} ${isUnread ? styles.itemUnread : ''}`}
-              >
-                <div className={styles.itemContent}>
-                  <div className={styles.itemMeta}>
-                    {isUnread ? (
-                      <span
-                        className={styles.unreadDot}
-                        aria-label="Unread notification"
-                      />
-                    ) : null}
-                    <span className={styles.typeBadge}>
-                      {formatNotificationType(item.type)}
-                    </span>
-                    <span className={styles.timestamp}>
-                      {formatTimestamp(item.createdAt)} PKT
-                    </span>
-                  </div>
-                  <strong className={styles.itemTitle}>{item.title}</strong>
-                  <p className={styles.itemBody}>{item.body}</p>
-                </div>
-
-                {isUnread ? (
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    disabled={markOneMutation.isPending}
-                    onClick={() => markOneMutation.mutate(item.id)}
-                  >
-                    Mark read
-                  </button>
-                ) : null}
-              </div>
-            );
-          })
-        )}
+      <div className={styles.srOnly} role="status" aria-live="polite">
+        {markAllMutation.isPending || markOneMutation.isPending
+          ? 'Updating read status…'
+          : !actionError &&
+              (markAllMutation.isSuccess || markOneMutation.isSuccess)
+            ? 'Read status updated.'
+            : ''}
       </div>
 
+      {!listQuery.isLoading &&
+      !listQuery.isError &&
+      items.length > 0 &&
+      !hasUnread ? (
+        <div className={styles.caughtUp} role="status">
+          <span className={styles.checkIcon} aria-hidden="true">
+            ✓
+          </span>
+          <div>
+            <strong>This page is up to date</strong>
+            <p>No unread notifications on this page.</p>
+          </div>
+        </div>
+      ) : null}
+
+      <section
+        className={styles.listCard}
+        aria-labelledby="notification-feed-title"
+        aria-busy={listQuery.isLoading}
+      >
+        {listQuery.isLoading ? (
+          <OrganizationLoading message="Loading notifications…" />
+        ) : listQuery.isError ? (
+          <div className={styles.emptyState}>
+            <span className={styles.stateIcon} aria-hidden="true">
+              !
+            </span>
+            <h3>Notifications unavailable</h3>
+            <p>
+              Your updates could not be loaded. See the error above for details.
+            </p>
+          </div>
+        ) : items.length === 0 ? (
+          <div className={styles.emptyState}>
+            <span className={styles.stateIcon} aria-hidden="true">
+              ✳
+            </span>
+            <h3>You’re all caught up</h3>
+            <p>
+              You have no notifications yet. Your ticket, order, and
+              organization updates will appear here.
+            </p>
+          </div>
+        ) : (
+          <ul className={styles.list}>
+            {items.map((item) => {
+              const isUnread = item.readAt === null;
+              return (
+                <li
+                  key={item.id}
+                  className={`${styles.item} ${isUnread ? styles.itemUnread : ''}`}
+                >
+                  <div className={styles.itemContent}>
+                    <div className={styles.itemMeta}>
+                      <span
+                        className={
+                          isUnread ? styles.unreadLabel : styles.readLabel
+                        }
+                      >
+                        {isUnread ? (
+                          <span
+                            className={styles.unreadDot}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        {isUnread ? 'Unread' : 'Read'}
+                      </span>
+                      <span className={styles.typeBadge}>
+                        {formatNotificationType(item.type)}
+                      </span>
+                    </div>
+                    <h3 className={styles.itemTitle}>{item.title}</h3>
+                    <p className={styles.itemBody}>{item.body}</p>
+                    <time
+                      className={styles.timestamp}
+                      dateTime={item.createdAt}
+                    >
+                      {formatTimestamp(item.createdAt)} PKT
+                    </time>
+                  </div>
+
+                  {isUnread ? (
+                    <button
+                      type="button"
+                      className={styles.secondaryBtn}
+                      disabled={markOneMutation.isPending}
+                      onClick={() => markOneMutation.mutate(item.id)}
+                      aria-label={`Mark ${item.title} as read`}
+                      aria-busy={
+                        markOneMutation.isPending &&
+                        markOneMutation.variables === item.id
+                      }
+                    >
+                      {markOneMutation.isPending &&
+                      markOneMutation.variables === item.id
+                        ? 'Marking…'
+                        : 'Mark read'}
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       {meta && meta.total > meta.limit ? (
-        <div className={styles.pagination}>
-          <span className={styles.timestamp}>
+        <nav className={styles.pagination} aria-label="Notification pages">
+          <span className={styles.helperText} aria-live="polite">
             Page {meta.page} of {totalPages} ({meta.total} total)
           </span>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div className={styles.paginationActions}>
             <button
               type="button"
               className={styles.secondaryBtn}
@@ -166,7 +259,7 @@ export function NotificationsPage() {
               Next
             </button>
           </div>
-        </div>
+        </nav>
       ) : null}
     </section>
   );

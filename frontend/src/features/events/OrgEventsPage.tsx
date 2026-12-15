@@ -10,7 +10,10 @@ import {
   EVENT_STATUS_LABELS,
   formatEventDateTime,
 } from './events.formatters';
-import styles from './Events.module.css';
+import { PublicEventMedia } from './PublicEventMedia';
+import { OrganizationLoading } from '../org-dashboard/OrganizationLoading';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './OrganizerEvents.module.css';
 import type { EventStatus } from './events.types';
 
 const STATUS_TABS: Array<{ label: string; value: EventStatus | '' }> = [
@@ -45,12 +48,16 @@ export function OrgEventsPage() {
   });
 
   if (orgQuery.isLoading) {
-    return <div className={styles.card}>Loading organization events…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <OrganizationLoading message="Loading organization events…" />
+      </section>
+    );
   }
 
   if (orgQuery.isError) {
     return (
-      <section className={styles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link to="/organizations" className={styles.backLink}>
           ← Back to Organizations
         </Link>
@@ -74,15 +81,13 @@ export function OrgEventsPage() {
   const isSuspended = org.status === 'SUSPENDED';
 
   return (
-    <section className={styles.page}>
-      <div className={styles.headerRow}>
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <header className={`${styles.headerRow} ${styles.pageHeading}`}>
         <div>
           <Link to={`/organizations/${org.id}`} className={styles.backLink}>
             ← Back to {org.name}
           </Link>
-          <span className={styles.kicker} style={{ display: 'block', marginTop: '0.5rem' }}>
-            ORGANIZATION EVENTS
-          </span>
+          <span className={styles.kicker}>ORGANIZATION EVENTS</span>
           <h1 className={styles.title}>{org.name} Events</h1>
           <p className={styles.subtitle}>
             Create draft events, configure ticket tiers, publish schedules, or
@@ -104,7 +109,7 @@ export function OrgEventsPage() {
             </Link>
           )}
         </div>
-      </div>
+      </header>
 
       {isSuspended ? (
         <AuthBanner
@@ -122,6 +127,7 @@ export function OrgEventsPage() {
         {STATUS_TABS.map((tab) => (
           <button
             key={tab.label}
+            aria-pressed={statusFilter === tab.value}
             type="button"
             onClick={() => {
               setStatusFilter(tab.value);
@@ -142,9 +148,12 @@ export function OrgEventsPage() {
           message={parseApiError(eventsQuery.error).message}
         />
       ) : eventsQuery.isLoading ? (
-        <div className={styles.card}>Loading events…</div>
+        <OrganizationLoading message="Loading events…" />
       ) : events.length === 0 ? (
-        <div className={styles.card}>
+        <div className={`${styles.card} ${styles.emptyState}`}>
+          <span className={styles.stateMark} aria-hidden="true">
+            ✳
+          </span>
           <h2 className={styles.sectionTitle}>No Events Yet</h2>
           <p className={styles.muted}>
             {statusFilter
@@ -153,32 +162,71 @@ export function OrgEventsPage() {
           </p>
         </div>
       ) : (
-        <div className={styles.card}>
+        <div className={`${styles.card} ${styles.tableCard}`}>
           <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Category</th>
-                  <th>Schedule</th>
-                  <th>Capacity</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+            <table className={styles.table} role="table">
+              <caption className={styles.srOnly}>Organization events</caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">
+                    Title
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Category
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Schedule
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Capacity
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Status
+                  </th>
+                  <th scope="col" role="columnheader">
+                    Actions
+                  </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {events.map((ev) => (
-                  <tr key={ev.id}>
-                    <td>
-                      <strong>{ev.title}</strong>
-                      <div className={styles.helperText}>{ev.venue}</div>
+                  <tr key={ev.id} role="row">
+                    <td role="cell" data-label="Title">
+                      <div className={styles.eventIdentity}>
+                        <div
+                          className={styles.eventThumbnail}
+                          aria-hidden="true"
+                        >
+                          <PublicEventMedia
+                            imageUrl={ev.coverImageUrl}
+                            title={ev.title}
+                            category={ev.category}
+                          />
+                        </div>
+                        <div>
+                          <strong>{ev.title}</strong>
+                          <div className={styles.helperText}>{ev.venue}</div>
+                        </div>
+                      </div>
                     </td>
-                    <td>{EVENT_CATEGORY_LABELS[ev.category] ?? ev.category}</td>
-                    <td className={styles.mono}>
+                    <td role="cell" data-label="Category">
+                      {EVENT_CATEGORY_LABELS[ev.category] ?? ev.category}
+                    </td>
+                    <td
+                      className={styles.mono}
+                      role="cell"
+                      data-label="Schedule"
+                    >
                       {formatEventDateTime(ev.startTime)}
                     </td>
-                    <td className={styles.mono}>{ev.capacity}</td>
-                    <td>
+                    <td
+                      className={styles.mono}
+                      role="cell"
+                      data-label="Capacity"
+                    >
+                      {ev.capacity}
+                    </td>
+                    <td role="cell" data-label="Status">
                       <span
                         className={
                           ev.status === 'PUBLISHED'
@@ -191,8 +239,8 @@ export function OrgEventsPage() {
                         {ev.status}
                       </span>
                     </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <td role="cell" data-label="Actions">
+                      <div className={styles.rowActions}>
                         <Link
                           to={`/organizations/${org.id}/events/${ev.id}`}
                           className={styles.smallBtn}
@@ -238,7 +286,7 @@ export function OrgEventsPage() {
               <span className={styles.helperText}>
                 Page {meta.page} of {totalPages} ({meta.total} total)
               </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className={styles.headerActions}>
                 <button
                   type="button"
                   className={styles.secondaryBtn}

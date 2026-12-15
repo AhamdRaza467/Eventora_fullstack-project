@@ -10,14 +10,20 @@ import {
   formatSenderRole,
 } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
-import { formatEventDateTime, formatPricePkr } from '../events/events.formatters';
-import orderStyles from '../orders/Orders.module.css';
+import {
+  formatEventDateTime,
+  formatPricePkr,
+} from '../events/events.formatters';
+import afterhours from '../../styles/Afterhours.module.css';
+import { OrganizationLoading } from '../org-dashboard/OrganizationLoading';
+import styles from './Support.module.css';
 import {
   fetchSupportConversation,
   fetchSupportMessages,
   sendSupportMessage,
   updateSupportConversationStatus,
 } from './support.api';
+import { SupportInboxRail, SupportMessageHistory } from './SupportInbox';
 import type {
   ConversationStatus,
   OrgConversationView,
@@ -25,14 +31,12 @@ import type {
 } from './support.types';
 
 function badgeForStatus(status: ConversationStatus): string {
-  if (status === 'RESOLVED') return orderStyles.badgePaid;
-  if (status === 'IN_PROGRESS') return orderStyles.badgePending;
-  return orderStyles.badgeReview;
+  if (status === 'RESOLVED') return styles.badgePaid;
+  if (status === 'IN_PROGRESS') return styles.badgePending;
+  return styles.badgeReview;
 }
 
-function isOrgView(
-  conv: unknown,
-): conv is OrgConversationView {
+function isOrgView(conv: unknown): conv is OrgConversationView {
   return Boolean(conv && typeof conv === 'object' && 'customer' in conv);
 }
 
@@ -44,7 +48,9 @@ function mergeUniqueMessages(
   const seen = new Set(existing.map((m) => m.id));
   const fresh = incoming.filter((m) => !seen.has(m.id));
   if (fresh.length === 0) return existing;
-  return position === 'prepend' ? [...fresh, ...existing] : [...existing, ...fresh];
+  return position === 'prepend'
+    ? [...fresh, ...existing]
+    : [...existing, ...fresh];
 }
 
 export function SupportConversationPage() {
@@ -221,15 +227,23 @@ function ConversationRoom({
   }
 
   if (convQuery.isLoading) {
-    return <div className={orderStyles.card}>Loading conversation…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <OrganizationLoading message="Loading conversation…" />
+      </section>
+    );
   }
 
   if (convQuery.isError || !convQuery.data) {
     return (
-      <section className={orderStyles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link
-          to={organizationId ? `/organizations/${organizationId}/support` : '/support'}
-          className={orderStyles.backLink}
+          to={
+            organizationId
+              ? `/organizations/${organizationId}/support`
+              : '/support'
+          }
+          className={styles.backLink}
         >
           ← Back to Support
         </Link>
@@ -254,299 +268,293 @@ function ConversationRoom({
       : '/support';
 
   return (
-    <section className={orderStyles.page}>
-      <Link to={backUrl} className={orderStyles.backLink}>
-        ← Back to {adminSide && organizationId ? 'Organization Inbox' : 'Support'}
-      </Link>
-
-      <div className={orderStyles.headerRow}>
-        <div>
-          <span className={orderStyles.kicker}>
-            {adminSide ? 'ORGANIZATION SUPPORT INBOX' : 'CUSTOMER SUPPORT'}
-          </span>
-          <h1 className={orderStyles.title}>
-            {adminSide ? conv.customer.name : conv.organization.name}
-          </h1>
-          <p className={orderStyles.helperText}>
-            Live updates active · Started {formatEventDateTime(conv.createdAt)}
-          </p>
-        </div>
-
-        <span className={badgeForStatus(conv.status)}>
-          {formatConversationStatus(conv.status)}
-        </span>
-      </div>
-
-      {reusedState ? (
-        <AuthBanner
-          tone="info"
-          title="Existing Conversation Continued"
-          message="Your message was added to the active unresolved conversation for this topic."
+    <section className={`${afterhours.theme} ${styles.page}`}>
+      <div className={`${styles.workspace} ${styles.conversationWorkspace}`}>
+        <SupportInboxRail
+          view={adminSide ? 'organization' : 'customer'}
+          organizationId={organizationId}
+          selectedThread={conv}
+          selectedPreview={messages[messages.length - 1]?.body}
         />
-      ) : null}
+        <div className={styles.conversationPane}>
+          <Link to={backUrl} className={styles.backLink}>
+            ← Back to{' '}
+            {adminSide && organizationId ? 'Organization Inbox' : 'Support'}
+          </Link>
 
-      {messagesError ? <AuthBanner tone="error" message={messagesError} /> : null}
-      {actionError ? (
-        <AuthBanner
-          tone="error"
-          message={actionError.message}
-          action={
-            actionError.activeConversationId ? (
-              <Link
-                to={`/support/${actionError.activeConversationId}`}
-                className={orderStyles.secondaryBtn}
-              >
-                Open Active Conversation →
-              </Link>
-            ) : undefined
-          }
-        />
-      ) : null}
-
-      <div className={orderStyles.layoutGrid}>
-        <div className={orderStyles.card}>
-          <div className={orderStyles.headerRow}>
-            <h2 className={orderStyles.sectionTitle}>Messages</h2>
-            {hasMoreOlder ? (
-              <button
-                type="button"
-                disabled={loadingOlder}
-                onClick={() => void handleLoadOlder()}
-                className={orderStyles.secondaryBtn}
-              >
-                {loadingOlder ? 'Loading…' : 'Load Older Messages'}
-              </button>
-            ) : null}
-          </div>
-
-          {loadingInitialMessages ? (
-            <p className={orderStyles.muted}>Loading message history…</p>
-          ) : messages.length === 0 ? (
-            <p className={orderStyles.muted}>No messages yet.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {messages.map((msg) => {
-                const isOrgMsg = msg.senderRole === 'ORG_ADMIN';
-                return (
-                  <div
-                    key={msg.id}
-                    style={{
-                      padding: '0.85rem 1rem',
-                      borderRadius: 'var(--radius)',
-                      border: '1px solid var(--outline-variant)',
-                      backgroundColor: isOrgMsg
-                        ? 'var(--surface-warm)'
-                        : 'var(--surface)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: '0.5rem',
-                        flexWrap: 'wrap',
-                        marginBottom: '0.35rem',
-                      }}
-                    >
-                      <span className={orderStyles.helperText}>
-                        <strong>{msg.sender.name}</strong> ·{' '}
-                        <span>{formatSenderRole(msg.senderRole)}</span>
-                      </span>
-                      <span className={orderStyles.helperText}>
-                        {formatEventDateTime(msg.createdAt)}
-                      </span>
-                    </div>
-                    <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{msg.body}</p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <form onSubmit={(e) => void handleSend(e)} className={orderStyles.form}>
-            <label className={orderStyles.field}>
-              <span className={orderStyles.labelText}>
-                {adminSide
-                  ? 'Reply as Organization Admin'
-                  : conv.status === 'RESOLVED'
-                    ? 'Send a reply to reopen this conversation'
-                    : 'Your reply'}{' '}
-                ({replyBody.trim().length}/1000)
-              </span>
-              <textarea
-                rows={3}
-                maxLength={1000}
-                required
-                placeholder="Type plain-text message (max 1000 characters)…"
-                value={replyBody}
-                onChange={(e) => setReplyBody(e.target.value)}
-                className={orderStyles.input}
-              />
-            </label>
+          <header className={`${styles.headerRow} ${styles.pageHeading}`}>
             <div>
-              <button
-                type="submit"
-                disabled={sending || replyBody.trim().length === 0}
-                className={orderStyles.primaryBtn}
-              >
-                {sending ? 'Sending…' : 'Send Message'}
-              </button>
+              <span className={styles.kicker}>
+                {adminSide ? 'ORGANIZATION SUPPORT INBOX' : 'CUSTOMER SUPPORT'}
+              </span>
+              <h1 className={styles.title}>
+                {adminSide ? conv.customer.name : conv.organization.name}
+              </h1>
+              <p className={styles.helperText}>
+                Messages refresh automatically · Started{' '}
+                {formatEventDateTime(conv.createdAt)}
+              </p>
             </div>
-          </form>
-        </div>
 
-        <aside className={orderStyles.summaryCard}>
-          <h2 className={orderStyles.sectionTitle}>Thread Details</h2>
+            <span className={badgeForStatus(conv.status)}>
+              {formatConversationStatus(conv.status)}
+            </span>
+          </header>
 
-          {adminSide ? (
-            <>
-              <dl className={orderStyles.dl}>
-                <div className={orderStyles.dlRow}>
-                  <dt className={orderStyles.muted}>Customer</dt>
-                  <dd>
-                    <strong>{conv.customer.name}</strong>
-                  </dd>
-                </div>
-                <div className={orderStyles.dlRow}>
-                  <dt className={orderStyles.muted}>Status</dt>
-                  <dd>{formatConversationStatus(conv.status)}</dd>
-                </div>
-              </dl>
+          {reusedState ? (
+            <AuthBanner
+              tone="info"
+              title="Existing Conversation Continued"
+              message="Your message was added to the active unresolved conversation for this topic."
+            />
+          ) : null}
 
-              {conv.order ? (
-                <div
-                  style={{
-                    borderTop: '1px solid var(--outline-variant)',
-                    paddingTop: '0.85rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.5rem',
-                  }}
-                >
-                  <h3 className={orderStyles.sectionTitle} style={{ fontSize: '1rem' }}>
-                    Linked Order Context
-                  </h3>
-                  <dl className={orderStyles.dl}>
-                    <div className={orderStyles.dlRow}>
-                      <dt className={orderStyles.muted}>Order</dt>
-                      <dd className={orderStyles.mono}>{conv.order.id}</dd>
-                    </div>
-                    <div className={orderStyles.dlRow}>
-                      <dt className={orderStyles.muted}>Order status</dt>
-                      <dd>{formatOrderStatus(conv.order.status)}</dd>
-                    </div>
-                    {conv.order.reviewReason ? (
-                      <div className={orderStyles.dlRow}>
-                        <dt className={orderStyles.muted}>Review reason</dt>
-                        <dd>{formatReviewReason(conv.order.reviewReason)}</dd>
-                      </div>
-                    ) : null}
-                    <div className={orderStyles.dlRow}>
-                      <dt className={orderStyles.muted}>Payment</dt>
-                      <dd>{formatPaymentStatus(conv.order.paymentStatus)}</dd>
-                    </div>
-                    <div className={orderStyles.dlRow}>
-                      <dt className={orderStyles.muted}>Amount</dt>
-                      <dd className={orderStyles.mono}>
-                        {formatPricePkr(conv.order.amountPaisa)}
-                      </dd>
-                    </div>
-                    {conv.order.merchantReference ? (
-                      <div className={orderStyles.dlRow}>
-                        <dt className={orderStyles.muted}>Merchant ref</dt>
-                        <dd className={orderStyles.mono}>
-                          {conv.order.merchantReference}
-                        </dd>
-                      </div>
-                    ) : null}
-                    {conv.order.providerReference ? (
-                      <div className={orderStyles.dlRow}>
-                        <dt className={orderStyles.muted}>Provider ref</dt>
-                        <dd className={orderStyles.mono}>
-                          {conv.order.providerReference}
-                        </dd>
-                      </div>
-                    ) : null}
-                  </dl>
-                  {organizationId &&
-                  (conv.order.status === 'REVIEW_REQUIRED' ||
-                    conv.order.status === 'REFUND_PENDING') ? (
-                    <Link
-                      to={`/organizations/${organizationId}/orders/needs-review`}
-                      className={orderStyles.secondaryBtn}
-                    >
-                      Open Needs-Review Actions →
-                    </Link>
-                  ) : null}
-                </div>
-              ) : null}
+          {messagesError ? (
+            <AuthBanner tone="error" message={messagesError} />
+          ) : null}
+          {actionError ? (
+            <AuthBanner
+              tone="error"
+              message={actionError.message}
+              action={
+                actionError.activeConversationId ? (
+                  <Link
+                    to={`/support/${actionError.activeConversationId}`}
+                    className={styles.secondaryBtn}
+                  >
+                    Open Active Conversation →
+                  </Link>
+                ) : undefined
+              }
+            />
+          ) : null}
 
-              {conv.status !== 'RESOLVED' ? (
-                <div
-                  style={{
-                    borderTop: '1px solid var(--outline-variant)',
-                    paddingTop: '0.85rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.5rem',
-                  }}
-                >
-                  <h3 className={orderStyles.sectionTitle} style={{ fontSize: '1rem' }}>
-                    Status Actions
-                  </h3>
-                  {conv.status === 'OPEN' ? (
-                    <button
-                      type="button"
-                      disabled={updatingStatus}
-                      onClick={() => void handleChangeStatus('IN_PROGRESS')}
-                      className={orderStyles.secondaryBtn}
-                    >
-                      Mark In Progress
-                    </button>
-                  ) : null}
+          <div className={styles.conversationGrid}>
+            <div className={`${styles.card} ${styles.messagesCard}`}>
+              <div className={styles.headerRow}>
+                <h2 className={styles.sectionTitle}>Messages</h2>
+                {hasMoreOlder ? (
                   <button
                     type="button"
-                    disabled={updatingStatus}
-                    onClick={() => void handleChangeStatus('RESOLVED')}
-                    className={orderStyles.primaryBtn}
+                    disabled={loadingOlder}
+                    onClick={() => void handleLoadOlder()}
+                    className={styles.secondaryBtn}
                   >
-                    Mark Resolved
+                    {loadingOlder ? 'Loading…' : 'Load Older Messages'}
+                  </button>
+                ) : null}
+              </div>
+
+              {loadingInitialMessages ? (
+                <OrganizationLoading message="Loading message history…" />
+              ) : messages.length === 0 ? (
+                <p className={styles.muted}>No messages yet.</p>
+              ) : (
+                <SupportMessageHistory
+                  messageIds={messages.map((message) => message.id)}
+                >
+                  {messages.map((msg) => {
+                    const isOrgMsg = msg.senderRole === 'ORG_ADMIN';
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`${styles.messageBubble} ${isOrgMsg === adminSide ? styles.messageOwn : ''}`}
+                      >
+                        <div className={styles.messageMeta}>
+                          <span className={styles.helperText}>
+                            <strong>{msg.sender.name}</strong> ·{' '}
+                            <span>{formatSenderRole(msg.senderRole)}</span>
+                          </span>
+                          <time
+                            dateTime={msg.createdAt}
+                            className={styles.helperText}
+                          >
+                            {formatEventDateTime(msg.createdAt)}
+                          </time>
+                        </div>
+                        <p className={styles.messageBody}>{msg.body}</p>
+                      </div>
+                    );
+                  })}
+                </SupportMessageHistory>
+              )}
+
+              <form
+                onSubmit={(e) => void handleSend(e)}
+                className={`${styles.form} ${styles.composer}`}
+                aria-busy={sending}
+              >
+                <label className={styles.field}>
+                  <span className={styles.labelText}>
+                    {adminSide
+                      ? 'Reply as Organization Admin'
+                      : conv.status === 'RESOLVED'
+                        ? 'Send a reply to reopen this conversation'
+                        : 'Your reply'}{' '}
+                    ({replyBody.trim().length}/1000)
+                  </span>
+                  <textarea
+                    rows={3}
+                    maxLength={1000}
+                    required
+                    placeholder="Type plain-text message (max 1000 characters)…"
+                    value={replyBody}
+                    onChange={(e) => setReplyBody(e.target.value)}
+                    className={styles.input}
+                  />
+                </label>
+                <div>
+                  <button
+                    type="submit"
+                    disabled={sending || replyBody.trim().length === 0}
+                    className={styles.primaryBtn}
+                  >
+                    {sending ? 'Sending…' : 'Send Message'}
                   </button>
                 </div>
+              </form>
+            </div>
+
+            <aside className={styles.summaryCard}>
+              <h2 className={styles.sectionTitle}>Thread Details</h2>
+
+              {adminSide ? (
+                <>
+                  <dl className={styles.dl}>
+                    <div className={styles.dlRow}>
+                      <dt className={styles.muted}>Customer</dt>
+                      <dd>
+                        <strong>{conv.customer.name}</strong>
+                      </dd>
+                    </div>
+                    <div className={styles.dlRow}>
+                      <dt className={styles.muted}>Status</dt>
+                      <dd>{formatConversationStatus(conv.status)}</dd>
+                    </div>
+                  </dl>
+
+                  {conv.order ? (
+                    <div className={styles.contextSection}>
+                      <h3 className={styles.subsectionTitle}>
+                        Linked Order Context
+                      </h3>
+                      <dl className={styles.dl}>
+                        <div className={styles.dlRow}>
+                          <dt className={styles.muted}>Order</dt>
+                          <dd className={styles.mono}>{conv.order.id}</dd>
+                        </div>
+                        <div className={styles.dlRow}>
+                          <dt className={styles.muted}>Order status</dt>
+                          <dd>{formatOrderStatus(conv.order.status)}</dd>
+                        </div>
+                        {conv.order.reviewReason ? (
+                          <div className={styles.dlRow}>
+                            <dt className={styles.muted}>Review reason</dt>
+                            <dd>
+                              {formatReviewReason(conv.order.reviewReason)}
+                            </dd>
+                          </div>
+                        ) : null}
+                        <div className={styles.dlRow}>
+                          <dt className={styles.muted}>Payment</dt>
+                          <dd>
+                            {formatPaymentStatus(conv.order.paymentStatus)}
+                          </dd>
+                        </div>
+                        <div className={styles.dlRow}>
+                          <dt className={styles.muted}>Amount</dt>
+                          <dd className={styles.mono}>
+                            {formatPricePkr(conv.order.amountPaisa)}
+                          </dd>
+                        </div>
+                        {conv.order.merchantReference ? (
+                          <div className={styles.dlRow}>
+                            <dt className={styles.muted}>Merchant ref</dt>
+                            <dd className={styles.mono}>
+                              {conv.order.merchantReference}
+                            </dd>
+                          </div>
+                        ) : null}
+                        {conv.order.providerReference ? (
+                          <div className={styles.dlRow}>
+                            <dt className={styles.muted}>Provider ref</dt>
+                            <dd className={styles.mono}>
+                              {conv.order.providerReference}
+                            </dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                      {organizationId &&
+                      (conv.order.status === 'REVIEW_REQUIRED' ||
+                        conv.order.status === 'REFUND_PENDING') ? (
+                        <Link
+                          to={`/organizations/${organizationId}/orders/needs-review`}
+                          className={styles.secondaryBtn}
+                        >
+                          Open Needs-Review Actions →
+                        </Link>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {conv.status !== 'RESOLVED' ? (
+                    <div className={styles.contextSection}>
+                      <h3 className={styles.subsectionTitle}>Status Actions</h3>
+                      {conv.status === 'OPEN' ? (
+                        <button
+                          type="button"
+                          disabled={updatingStatus}
+                          onClick={() => void handleChangeStatus('IN_PROGRESS')}
+                          className={styles.secondaryBtn}
+                        >
+                          Mark In Progress
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={updatingStatus}
+                        onClick={() => void handleChangeStatus('RESOLVED')}
+                        className={styles.primaryBtn}
+                      >
+                        Mark Resolved
+                      </button>
+                    </div>
+                  ) : (
+                    <p className={styles.helperText}>
+                      This thread is resolved. It reopens only if the customer
+                      sends a new reply.
+                    </p>
+                  )}
+                </>
               ) : (
-                <p className={orderStyles.helperText}>
-                  This thread is resolved. It reopens only if the customer sends
-                  a new reply.
-                </p>
+                <dl className={styles.dl}>
+                  <div className={styles.dlRow}>
+                    <dt className={styles.muted}>Organization</dt>
+                    <dd>
+                      <Link to={`/o/${conv.organization.slug}`}>
+                        <strong>{conv.organization.name}</strong>
+                      </Link>
+                    </dd>
+                  </div>
+                  <div className={styles.dlRow}>
+                    <dt className={styles.muted}>Status</dt>
+                    <dd>{formatConversationStatus(conv.status)}</dd>
+                  </div>
+                  {conv.order ? (
+                    <div className={styles.dlRow}>
+                      <dt className={styles.muted}>Linked order</dt>
+                      <dd>
+                        <Link to={`/orders/${conv.order.id}`}>
+                          {formatOrderStatus(conv.order.status)} →
+                        </Link>
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
               )}
-            </>
-          ) : (
-            <dl className={orderStyles.dl}>
-              <div className={orderStyles.dlRow}>
-                <dt className={orderStyles.muted}>Organization</dt>
-                <dd>
-                  <Link to={`/o/${conv.organization.slug}`}>
-                    <strong>{conv.organization.name}</strong>
-                  </Link>
-                </dd>
-              </div>
-              <div className={orderStyles.dlRow}>
-                <dt className={orderStyles.muted}>Status</dt>
-                <dd>{formatConversationStatus(conv.status)}</dd>
-              </div>
-              {conv.order ? (
-                <div className={orderStyles.dlRow}>
-                  <dt className={orderStyles.muted}>Linked order</dt>
-                  <dd>
-                    <Link to={`/orders/${conv.order.id}`}>
-                      {formatOrderStatus(conv.order.status)} →
-                    </Link>
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
-          )}
-        </aside>
+            </aside>
+          </div>
+        </div>
       </div>
     </section>
   );

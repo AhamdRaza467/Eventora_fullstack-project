@@ -22,7 +22,9 @@ import {
   localInputValueToIso,
 } from './events.formatters';
 import { type EventFormValues, eventFormSchema } from './events.schemas';
-import styles from './Events.module.css';
+import { OrganizationLoading } from '../org-dashboard/OrganizationLoading';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './OrganizerEvents.module.css';
 import type { OrganizationEventDetail } from './events.types';
 import { TicketTypesSection } from './TicketTypesSection';
 
@@ -118,7 +120,8 @@ function EventManageEditor({
     if (!isPublished) {
       if (dirtyFields.title) payload.title = values.title.trim();
       if (dirtyFields.category) payload.category = values.category;
-      if (dirtyFields.description) payload.description = values.description.trim();
+      if (dirtyFields.description)
+        payload.description = values.description.trim();
       if (dirtyFields.coverImageUrl) {
         payload.coverImageUrl = values.coverImageUrl.trim() || null;
       }
@@ -204,7 +207,10 @@ function EventManageEditor({
           : null;
       setFeedback({
         tone: 'error',
-        title: parsed.code === 'PUBLISH_PRECONDITION_FAILED' ? 'Cannot Publish Yet' : undefined,
+        title:
+          parsed.code === 'PUBLISH_PRECONDITION_FAILED'
+            ? 'Cannot Publish Yet'
+            : undefined,
         message: reasonText || parsed.message,
       });
     } finally {
@@ -248,8 +254,10 @@ function EventManageEditor({
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.headerRow}>
+    <div className={`${afterhours.theme} ${styles.page}`}>
+      <header
+        className={`${styles.headerRow} ${styles.pageHeading} ${styles.workspaceHeader}`}
+      >
         <div>
           <Link
             to={`/organizations/${organizationId}/events`}
@@ -257,7 +265,7 @@ function EventManageEditor({
           >
             ← Back to Events
           </Link>
-          <div className={styles.badgeRow} style={{ marginTop: '0.5rem' }}>
+          <div className={styles.badgeRow}>
             <h1 className={styles.title}>{event.title}</h1>
             <span
               className={
@@ -345,7 +353,7 @@ function EventManageEditor({
             </button>
           ) : null}
         </div>
-      </div>
+      </header>
 
       {orgSuspended ? (
         <AuthBanner
@@ -372,14 +380,14 @@ function EventManageEditor({
       ) : null}
 
       {confirmMode === 'cancel' ? (
-        <div className={styles.card}>
+        <div className={`${styles.card} ${styles.confirmation}`}>
           <h2 className={styles.sectionTitle}>Confirm Event Cancellation</h2>
           <p className={styles.muted}>
             Cancelling <strong>{event.title}</strong> is permanent and cannot be
             undone. Sales will stop immediately and other organization admins
             will be notified.
           </p>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div className={styles.headerActions}>
             <button
               type="button"
               disabled={actionBusy}
@@ -401,12 +409,12 @@ function EventManageEditor({
       ) : null}
 
       {confirmMode === 'delete' ? (
-        <div className={styles.card}>
+        <div className={`${styles.card} ${styles.confirmation}`}>
           <h2 className={styles.sectionTitle}>Delete Draft Event?</h2>
           <p className={styles.muted}>
             This permanently deletes draft <strong>{event.title}</strong>.
           </p>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div className={styles.headerActions}>
             <button
               type="button"
               disabled={actionBusy}
@@ -431,14 +439,21 @@ function EventManageEditor({
         <div className={styles.card}>
           <h2 className={styles.sectionTitle}>Publishing Checklist</h2>
           <ul className={styles.checklist}>
-            <li className={hasTicketTypes ? styles.checkPass : styles.checkFail}>
+            <li
+              className={hasTicketTypes ? styles.checkPass : styles.checkFail}
+            >
               {hasTicketTypes ? '✓' : '○'} At least one ticket type configured (
               {event.ticketTypes.length} configured)
             </li>
-            <li className={startsInFuture ? styles.checkPass : styles.checkFail}>
-              {startsInFuture ? '✓' : '○'} Start date &amp; time is in the future
+            <li
+              className={startsInFuture ? styles.checkPass : styles.checkFail}
+            >
+              {startsInFuture ? '✓' : '○'} Start date &amp; time is in the
+              future
             </li>
-            <li className={withinCapacity ? styles.checkPass : styles.checkFail}>
+            <li
+              className={withinCapacity ? styles.checkPass : styles.checkFail}
+            >
               {withinCapacity ? '✓' : '○'} Ticket quantities ({totalAllocated})
               do not exceed capacity ({event.capacity})
             </li>
@@ -453,6 +468,7 @@ function EventManageEditor({
 
       <form
         onSubmit={handleSubmit(onSaveEdits)}
+        aria-busy={isSubmitting}
         className={`${styles.card} ${styles.form}`}
         noValidate
       >
@@ -467,152 +483,214 @@ function EventManageEditor({
           ) : null}
         </div>
 
-        <div className={styles.twoCol}>
+        <fieldset className={styles.formSection}>
+          <legend>Event essentials</legend>
+          <div className={styles.twoCol}>
+            <div className={styles.field}>
+              <label htmlFor="edit-ev-title" className={styles.labelText}>
+                Event title
+              </label>
+              <input
+                id="edit-ev-title"
+                type="text"
+                disabled={editBlocked || isPublished || isSubmitting}
+                aria-invalid={errors.title ? 'true' : undefined}
+                aria-describedby={
+                  errors.title ? 'edit-ev-title-error' : undefined
+                }
+                className={`${styles.input} ${errors.title ? styles.inputInvalid : ''}`}
+                {...register('title')}
+              />
+              {errors.title ? (
+                <span
+                  id="edit-ev-title-error"
+                  className={styles.fieldError}
+                  role="alert"
+                >
+                  {errors.title.message}
+                </span>
+              ) : null}
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor="edit-ev-cat" className={styles.labelText}>
+                Category
+              </label>
+              <select
+                id="edit-ev-cat"
+                disabled={editBlocked || isPublished || isSubmitting}
+                className={styles.select}
+                {...register('category')}
+              >
+                {EVENT_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {EVENT_CATEGORY_LABELS[cat]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className={styles.twoCol}>
+            <div className={styles.field}>
+              <label htmlFor="edit-ev-venue" className={styles.labelText}>
+                Venue
+              </label>
+              <input
+                id="edit-ev-venue"
+                type="text"
+                disabled={editBlocked || isSubmitting}
+                aria-invalid={errors.venue ? 'true' : undefined}
+                aria-describedby={errors.venue ? 'edit-ev-venue-error' : undefined}
+                className={`${styles.input} ${errors.venue ? styles.inputInvalid : ''}`}
+                {...register('venue')}
+              />
+              {errors.venue ? (
+                <span id="edit-ev-venue-error" className={styles.fieldError} role="alert">
+                  {errors.venue.message}
+                </span>
+              ) : null}
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor="edit-ev-cap" className={styles.labelText}>
+                Total capacity (minimum {Math.max(1, totalAllocated)} allocated)
+              </label>
+              <input
+                id="edit-ev-cap"
+                type="number"
+                min={1}
+                max={5000}
+                disabled={editBlocked || isSubmitting}
+                aria-invalid={errors.capacity ? 'true' : undefined}
+                aria-describedby={
+                  errors.capacity ? 'edit-ev-cap-error' : undefined
+                }
+                className={`${styles.input} ${errors.capacity ? styles.inputInvalid : ''}`}
+                {...register('capacity', { valueAsNumber: true })}
+              />
+              {errors.capacity ? (
+                <span
+                  id="edit-ev-cap-error"
+                  className={styles.fieldError}
+                  role="alert"
+                >
+                  {errors.capacity.message}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </fieldset>
+        <fieldset className={styles.formSection}>
+          <legend>Schedule</legend>
+          <div className={styles.twoCol}>
+            <div className={styles.field}>
+              <label htmlFor="edit-ev-start" className={styles.labelText}>
+                Start date &amp; time
+              </label>
+              <input
+                id="edit-ev-start"
+                type="datetime-local"
+                disabled={editBlocked || isSubmitting}
+                aria-invalid={errors.startTime ? 'true' : undefined}
+                aria-describedby={
+                  errors.startTime ? 'edit-ev-start-error' : undefined
+                }
+                className={`${styles.input} ${errors.startTime ? styles.inputInvalid : ''}`}
+                {...register('startTime')}
+              />
+              {errors.startTime ? (
+                <span
+                  id="edit-ev-start-error"
+                  className={styles.fieldError}
+                  role="alert"
+                >
+                  {errors.startTime.message}
+                </span>
+              ) : null}
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor="edit-ev-end" className={styles.labelText}>
+                End date &amp; time
+              </label>
+              <input
+                id="edit-ev-end"
+                type="datetime-local"
+                disabled={editBlocked || isSubmitting}
+                aria-invalid={errors.endTime ? 'true' : undefined}
+                aria-describedby={
+                  errors.endTime ? 'edit-ev-end-error' : undefined
+                }
+                className={`${styles.input} ${errors.endTime ? styles.inputInvalid : ''}`}
+                {...register('endTime')}
+              />
+              {errors.endTime ? (
+                <span
+                  id="edit-ev-end-error"
+                  className={styles.fieldError}
+                  role="alert"
+                >
+                  {errors.endTime.message}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </fieldset>
+        <fieldset className={styles.formSection}>
+          <legend>Event story &amp; cover</legend>
           <div className={styles.field}>
-            <label htmlFor="edit-ev-title" className={styles.labelText}>
-              Event title
+            <label htmlFor="edit-ev-cover" className={styles.labelText}>
+              Cover image URL
             </label>
             <input
-              id="edit-ev-title"
-              type="text"
+              id="edit-ev-cover"
+              type="url"
               disabled={editBlocked || isPublished || isSubmitting}
-              className={`${styles.input} ${errors.title ? styles.inputInvalid : ''}`}
-              {...register('title')}
+              aria-invalid={errors.coverImageUrl ? 'true' : undefined}
+              aria-describedby={
+                errors.coverImageUrl ? 'edit-ev-cover-error' : undefined
+              }
+              className={`${styles.input} ${errors.coverImageUrl ? styles.inputInvalid : ''}`}
+              {...register('coverImageUrl')}
             />
-            {errors.title ? (
-              <span className={styles.fieldError}>{errors.title.message}</span>
-            ) : null}
-          </div>
-
-          <div className={styles.field}>
-            <label htmlFor="edit-ev-cat" className={styles.labelText}>
-              Category
-            </label>
-            <select
-              id="edit-ev-cat"
-              disabled={editBlocked || isPublished || isSubmitting}
-              className={styles.select}
-              {...register('category')}
-            >
-              {EVENT_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {EVENT_CATEGORY_LABELS[cat]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className={styles.twoCol}>
-          <div className={styles.field}>
-            <label htmlFor="edit-ev-venue" className={styles.labelText}>
-              Venue
-            </label>
-            <input
-              id="edit-ev-venue"
-              type="text"
-              disabled={editBlocked || isSubmitting}
-              className={`${styles.input} ${errors.venue ? styles.inputInvalid : ''}`}
-              {...register('venue')}
-            />
-            {errors.venue ? (
-              <span className={styles.fieldError}>{errors.venue.message}</span>
-            ) : null}
-          </div>
-
-          <div className={styles.field}>
-            <label htmlFor="edit-ev-cap" className={styles.labelText}>
-              Total capacity (minimum {Math.max(1, totalAllocated)} allocated)
-            </label>
-            <input
-              id="edit-ev-cap"
-              type="number"
-              min={1}
-              max={5000}
-              disabled={editBlocked || isSubmitting}
-              className={`${styles.input} ${errors.capacity ? styles.inputInvalid : ''}`}
-              {...register('capacity', { valueAsNumber: true })}
-            />
-            {errors.capacity ? (
-              <span className={styles.fieldError}>
-                {errors.capacity.message}
+            {errors.coverImageUrl ? (
+              <span
+                id="edit-ev-cover-error"
+                className={styles.fieldError}
+                role="alert"
+              >
+                {errors.coverImageUrl.message}
               </span>
             ) : null}
           </div>
-        </div>
 
-        <div className={styles.twoCol}>
           <div className={styles.field}>
-            <label htmlFor="edit-ev-start" className={styles.labelText}>
-              Start date &amp; time
+            <label htmlFor="edit-ev-desc" className={styles.labelText}>
+              Description
             </label>
-            <input
-              id="edit-ev-start"
-              type="datetime-local"
-              disabled={editBlocked || isSubmitting}
-              className={`${styles.input} ${errors.startTime ? styles.inputInvalid : ''}`}
-              {...register('startTime')}
+            <textarea
+              id="edit-ev-desc"
+              rows={4}
+              disabled={editBlocked || isPublished || isSubmitting}
+              aria-invalid={errors.description ? 'true' : undefined}
+              aria-describedby={
+                errors.description ? 'edit-ev-desc-error' : undefined
+              }
+              className={`${styles.textarea} ${errors.description ? styles.inputInvalid : ''}`}
+              {...register('description')}
             />
-            {errors.startTime ? (
-              <span className={styles.fieldError}>
-                {errors.startTime.message}
+            {errors.description ? (
+              <span
+                id="edit-ev-desc-error"
+                className={styles.fieldError}
+                role="alert"
+              >
+                {errors.description.message}
               </span>
             ) : null}
           </div>
-
-          <div className={styles.field}>
-            <label htmlFor="edit-ev-end" className={styles.labelText}>
-              End date &amp; time
-            </label>
-            <input
-              id="edit-ev-end"
-              type="datetime-local"
-              disabled={editBlocked || isSubmitting}
-              className={`${styles.input} ${errors.endTime ? styles.inputInvalid : ''}`}
-              {...register('endTime')}
-            />
-            {errors.endTime ? (
-              <span className={styles.fieldError}>{errors.endTime.message}</span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className={styles.field}>
-          <label htmlFor="edit-ev-cover" className={styles.labelText}>
-            Cover image URL
-          </label>
-          <input
-            id="edit-ev-cover"
-            type="url"
-            disabled={editBlocked || isPublished || isSubmitting}
-            className={`${styles.input} ${errors.coverImageUrl ? styles.inputInvalid : ''}`}
-            {...register('coverImageUrl')}
-          />
-          {errors.coverImageUrl ? (
-            <span className={styles.fieldError}>
-              {errors.coverImageUrl.message}
-            </span>
-          ) : null}
-        </div>
-
-        <div className={styles.field}>
-          <label htmlFor="edit-ev-desc" className={styles.labelText}>
-            Description
-          </label>
-          <textarea
-            id="edit-ev-desc"
-            rows={4}
-            disabled={editBlocked || isPublished || isSubmitting}
-            className={`${styles.textarea} ${errors.description ? styles.inputInvalid : ''}`}
-            {...register('description')}
-          />
-          {errors.description ? (
-            <span className={styles.fieldError}>
-              {errors.description.message}
-            </span>
-          ) : null}
-        </div>
-
+        </fieldset>
         {!editBlocked ? (
           <div>
             <button
@@ -656,12 +734,16 @@ export function OrgEventManagePage() {
   });
 
   if (orgQuery.isLoading || eventQuery.isLoading) {
-    return <div className={styles.card}>Loading event workspace…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <OrganizationLoading message="Loading event workspace…" />
+      </section>
+    );
   }
 
   if (orgQuery.isError) {
     return (
-      <section className={styles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link to="/organizations" className={styles.backLink}>
           ← Back to Organizations
         </Link>
@@ -675,7 +757,7 @@ export function OrgEventManagePage() {
 
   if (eventQuery.isError || !eventQuery.data || !orgQuery.data) {
     return (
-      <section className={styles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link
           to={`/organizations/${organizationId}/events`}
           className={styles.backLink}
