@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import { RouteNavigation } from '../components/RouteNavigation';
 import { AdminOrganizationsPage } from '../features/admin/AdminOrganizationsPage';
 import {
   GuestOnlyRoute,
@@ -43,6 +44,7 @@ import { NotFoundPage } from './NotFoundPage';
 export function AppRouter() {
   return (
     <BrowserRouter>
+      <RouteNavigation />
       <Routes>
         <Route element={<GuestOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />

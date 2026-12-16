@@ -1,0 +1,211 @@
+/* Only the not-found page and existing route-guard loading state opt in. */
+.page {
+  composes: page from '../features/org-dashboard/OrganizationManagement.module.css';
+  display: grid;
+  place-items: center;
+  min-height: 60svh;
+  padding: clamp(16px, 3vw, 32px);
+  border-radius: 24px;
+  background: var(--ah-paper);
+  animation: none;
+}
+.notFoundPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(210px, 1fr);
+  width: min(100%, 960px);
+  border: 1px solid var(--ah-line);
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--ah-panel);
+  animation: utilityEnter 220ms ease-out;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  padding: clamp(24px, 4vw, 44px);
+}
+.kicker {
+  color: var(--ah-violet);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.12em;
+}
+.title {
+  color: var(--ah-ink);
+  font: 600 clamp(29px, 3.6vw, 44px)/1.12 var(--ah-heading);
+  letter-spacing: -1.3px;
+  overflow-wrap: anywhere;
+}
+.description {
+  max-width: 48ch;
+  color: var(--ah-muted);
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+.primaryBtn {
+  composes: primaryBtn from '../features/org-dashboard/OrganizationManagement.module.css';
+}
+.secondaryBtn {
+  composes: secondaryBtn from '../features/org-dashboard/OrganizationManagement.module.css';
+}
+.notFoundArtwork {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 32px;
+  background: var(--ah-stage);
+  color: var(--ah-citron);
+}
+.brandMark {
+  font: 400 42px/1 var(--ah-heading);
+}
+.errorNumber {
+  font: 500 clamp(64px, 8vw, 100px)/1 var(--ah-heading);
+  letter-spacing: -6px;
+}
+.artworkLabel {
+  color: var(--ah-stage-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.6;
+}
+.sessionViewport {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 100svh;
+  padding: 28px 20px;
+  background: var(--ah-paper);
+  color: var(--ah-ink);
+  font: 400 15px/1.6 var(--ah-body);
+}
+.sessionViewport * {
+  min-width: 0;
+}
+.sessionContainer {
+  width: min(100%, 440px);
+}
+.sessionCard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 32px;
+  border: 1px solid var(--ah-line);
+  border-radius: 22px;
+  background: var(--ah-panel);
+  animation: utilityEnter 220ms ease-out;
+}
+.sessionCard :is(h1, p) {
+  margin: 0;
+}
+.sessionMark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: 15px;
+  background: var(--ah-stage);
+  color: var(--ah-citron);
+  font: 400 32px/1 var(--ah-heading);
+}
+.sessionTitle {
+  color: var(--ah-ink);
+  font: 600 clamp(25px, 4vw, 30px)/1.2 var(--ah-heading);
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+}
+.skeletonLines {
+  composes: skeletonLines from '../features/org-dashboard/OrganizationManagement.module.css';
+  gap: 12px;
+  margin-top: 8px;
+}
+.skeletonLines span:first-child {
+  height: 14px;
+  width: 78%;
+}
+.skeletonLines span {
+  height: 12px;
+}
+.skeletonLines span:last-child {
+  width: 58%;
+}
+@keyframes utilityEnter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 700px) {
+  .notFoundPanel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .notFoundArtwork {
+    flex-direction: row;
+    align-items: center;
+    padding: 20px 24px;
+    order: -1;
+  }
+  .errorNumber {
+    font-size: 56px;
+    letter-spacing: -3px;
+  }
+  .brandMark {
+    font-size: 32px;
+  }
+  .artworkLabel {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .page {
+    padding: 12px;
+    border-radius: 18px;
+  }
+  .content {
+    padding: 24px 20px;
+    gap: 16px;
+  }
+  .actions {
+    width: 100%;
+  }
+  .actions > a {
+    flex: 1 1 100%;
+  }
+  .sessionViewport {
+    padding: 20px 16px;
+  }
+  .sessionCard {
+    padding: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .page *,
+  .sessionViewport,
+  .sessionViewport * {
+    animation: none;
+    transition: none;
+  }
+  .sessionViewport .skeletonLines span {
+    animation: none;
+  }
+}

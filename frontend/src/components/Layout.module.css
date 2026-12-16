@@ -6,15 +6,25 @@
   color: var(--on-bg);
 }
 
-/* Motion is limited to this checkpoint's three organization routes. */
-.organizationChrome .drawerBackdrop {
+/* Shared chrome motion does not animate payment, ticket, or page content. */
+.publicChrome .drawerBackdrop {
   animation: organizationBackdropEnter 180ms ease-out;
 }
-.organizationChrome .drawer {
+.publicChrome .drawer {
   animation: organizationDrawerEnter 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.organizationChrome :is(.navLink, .mobileNavLink, .primaryLink, .ghostButton, .menuButton) {
-  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+.publicChrome :is(.navLink, .mobileNavLink, .primaryLink, .ghostButton, .menuButton, .createOrgLink, .footerLink) {
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+.publicChrome :is(.primaryLink, .ghostButton, .menuButton):active:not(:disabled) {
+  transform: translateY(1px);
+}
+.publicChrome .headerInner {
+  animation: navigationEnter 180ms ease-out;
+}
+@keyframes navigationEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes organizationBackdropEnter {
   from { opacity: 0; }
@@ -25,13 +35,14 @@
   to { opacity: 1; transform: translateX(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .organizationChrome .drawerBackdrop,
-  .organizationChrome .drawer {
+  .publicChrome .drawerBackdrop,
+  .publicChrome .drawer,
+  .publicChrome .headerInner {
     animation: none;
   }
 }
 
-/* Afterhours is opt-in public chrome. Existing page-body tokens stay unchanged. */
+/* All Layout routes share Afterhours chrome. Page-body tokens stay unchanged. */
 .homeShell {
   background: var(--ah-paper);
 }
@@ -488,6 +499,13 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 2rem 1.5rem 3rem;
+  scroll-margin-top: 110px;
+}
+
+.publicChrome .main:focus-visible,
+.publicChrome .main :is(h1, [id])[tabindex="-1"]:focus-visible {
+  outline: 3px solid var(--ah-focus);
+  outline-offset: 5px;
 }
 
 .footer {

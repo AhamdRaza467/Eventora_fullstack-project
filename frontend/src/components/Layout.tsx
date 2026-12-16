@@ -5,6 +5,7 @@ import { useAuth } from "../features/auth/auth-context";
 import { fetchMyAssignedScannerEvents } from "../features/checkin/checkin.api";
 import { NotificationBell } from "../features/notifications/NotificationBell";
 import afterhours from "../styles/Afterhours.module.css";
+import { isPublicNavigationSurface, normalizePathname } from "./navigation";
 import styles from "./Layout.module.css";
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
@@ -26,25 +27,10 @@ interface LayoutProps {
 export function Layout({ children }: LayoutProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isHome = pathname === "/";
-  const isPublicSurface =
-    isHome ||
-    pathname === "/events" ||
-    /^\/events\/[^/]+$/.test(pathname) ||
-    /^\/o\/[^/]+$/.test(pathname);
-  const isCustomerOrderSurface = /^\/orders(?:\/[^/]+)?\/?$/.test(pathname);
-  const isCustomerTicketSurface = /^\/tickets(?:\/[^/]+)?\/?$/.test(pathname);
-  const isCheckoutSurface =
-    /^\/events\/[^/]+\/checkout\/?$/.test(pathname) || pathname === "/mock-pay";
-  const isOrganizationSurface = /^\/organizations(?:\/[^/]+)?\/?$/.test(pathname);
-  const isOrganizerEventSurface = /^\/organizations\/[^/]+\/events(?:\/[^/]+)?\/?$/.test(pathname);
-  const isScannerSurface = /^\/scanner(?:\/[^/]+)?\/?$/.test(pathname) || /^\/organizations\/[^/]+\/events\/[^/]+\/scanners\/?$/.test(pathname);
-  const isSuperAdminSurface = /^\/admin\/organizations\/?$/.test(pathname);
-  const isSupportSurface = /^\/support(?:\/[^/]+)?\/?$/.test(pathname) || /^\/organizations\/[^/]+\/support(?:\/[^/]+)?\/?$/.test(pathname);
-  const isNotificationsSurface = pathname === "/notifications";
-  const isAccountSurface = pathname === "/account";
-  const usesAfterhoursChrome =
-    isPublicSurface || isCustomerOrderSurface || isCustomerTicketSurface || isCheckoutSurface || isOrganizationSurface || isOrganizerEventSurface || isScannerSurface || isSuperAdminSurface || isSupportSurface || isNotificationsSurface || isAccountSurface;
+  const isHome = normalizePathname(pathname) === "/";
+  const isPublicSurface = isPublicNavigationSurface(pathname);
+  // Every route rendered inside Layout (including the 404) uses Afterhours
+  // chrome. Contextual navigation still matches exact public route shapes.
   const { status, user, logout, isLoggingOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -66,16 +52,14 @@ export function Layout({ children }: LayoutProps) {
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const previousOverflow = document.body.style.overflow;
-    if (usesAfterhoursChrome) {
-      drawerRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-      document.body.style.overflow = "hidden";
-    }
+    drawerRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    document.body.style.overflow = "hidden";
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setMobileMenuOpen(false);
         menuButtonRef.current?.focus();
       }
-      if (usesAfterhoursChrome && event.key === "Tab") {
+      if (event.key === "Tab") {
         const controls = drawerRef.current?.querySelectorAll<HTMLElement>(
           "a[href], button:not(:disabled)",
         );
@@ -93,9 +77,9 @@ export function Layout({ children }: LayoutProps) {
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      if (usesAfterhoursChrome) document.body.style.overflow = previousOverflow;
+      document.body.style.overflow = previousOverflow;
     };
-  }, [mobileMenuOpen, usesAfterhoursChrome]);
+  }, [mobileMenuOpen]);
 
   function closeMobileMenu() {
     setMobileMenuOpen(false);
@@ -109,22 +93,18 @@ export function Layout({ children }: LayoutProps) {
 
   return (
     <div
-      className={`${styles.shell} ${usesAfterhoursChrome ? `${afterhours.theme} ${styles.publicChrome}` : ""} ${isHome ? styles.homeShell : ""} ${isOrganizationSurface || isOrganizerEventSurface || isScannerSurface || isSuperAdminSurface || isSupportSurface || isNotificationsSurface || isAccountSurface ? styles.organizationChrome : ""}`}
+      className={`${styles.shell} ${afterhours.theme} ${styles.publicChrome} ${isHome ? styles.homeShell : ""}`}
     >
-      {usesAfterhoursChrome ? (
-        <a href="#main-content" className={styles.skipLink}>
-          Skip to main content
-        </a>
-      ) : null}
+      <a href="#main-content" className={styles.skipLink}>
+        Skip to main content
+      </a>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <div className={styles.brandGroup}>
             <Link to="/" className={styles.brand} onClick={closeMobileMenu}>
-              {usesAfterhoursChrome ? (
-                <span className={styles.brandMark} aria-hidden="true">
-                  ✳
-                </span>
-              ) : null}
+              <span className={styles.brandMark} aria-hidden="true">
+                ✳
+              </span>
               Eventora
             </Link>
             <nav aria-label="Primary navigation" className={styles.nav}>
@@ -243,6 +223,7 @@ export function Layout({ children }: LayoutProps) {
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               closeMobileMenu();
+              menuButtonRef.current?.focus();
             }
           }}
         >
@@ -405,7 +386,7 @@ export function Layout({ children }: LayoutProps) {
 
       <main
         id="main-content"
-        tabIndex={usesAfterhoursChrome ? -1 : undefined}
+        tabIndex={-1}
         className={`${styles.main} ${isHome ? styles.homeMain : ""}`}
       >
         {children}
@@ -415,11 +396,9 @@ export function Layout({ children }: LayoutProps) {
         <div className={styles.footerInner}>
           <div className={styles.footerBrand}>
             <Link to="/" className={styles.brand}>
-              {usesAfterhoursChrome ? (
-                <span className={styles.brandMark} aria-hidden="true">
-                  ✳
-                </span>
-              ) : null}
+              <span className={styles.brandMark} aria-hidden="true">
+                ✳
+              </span>
               Eventora
             </Link>
             <p className={styles.footerTagline}>
