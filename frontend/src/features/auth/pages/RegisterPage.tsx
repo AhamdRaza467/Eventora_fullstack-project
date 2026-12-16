@@ -47,13 +47,10 @@ export function RegisterPage() {
         rollNumber: trimmedRoll && trimmedRoll.length > 0 ? trimmedRoll : null,
       });
 
-      navigate(
-        `/verify-email?email=${encodeURIComponent(result.email)}`,
-        {
-          replace: true,
-          state: { email: result.email, justRegistered: true },
-        },
-      );
+      navigate(`/verify-email?email=${encodeURIComponent(result.email)}`, {
+        replace: true,
+        state: { email: result.email, justRegistered: true },
+      });
     } catch (error) {
       const parsed = parseApiError(error);
       for (const [field, messages] of Object.entries(parsed.fieldErrors)) {
@@ -81,35 +78,56 @@ export function RegisterPage() {
     >
       <main className={styles.card}>
         <div className={styles.cardHeader}>
-          <h1 className={styles.cardTitle}>Create your account</h1>
-          <p className={styles.cardSubtitle}>
+          <h1 id="register-title" className={styles.cardTitle}>
+            Create your account
+          </h1>
+          <p id="register-instructions" className={styles.cardSubtitle}>
             We will send a 6-digit verification code to your email.
           </p>
         </div>
 
         {formError ? (
-          <AuthBanner
-            tone="error"
-            message={formError.message}
-            action={
-              formError.isEmailTaken && formError.attemptedEmail ? (
-                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  <Link to="/login" className={styles.inlineLink}>
-                    Sign in instead →
-                  </Link>
-                  <Link
-                    to={`/verify-email?email=${encodeURIComponent(formError.attemptedEmail)}`}
-                    className={styles.inlineLink}
+          <div id="register-form-error">
+            <AuthBanner
+              tone="error"
+              message={formError.message}
+              action={
+                formError.isEmailTaken && formError.attemptedEmail ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '0.75rem',
+                      flexWrap: 'wrap',
+                    }}
                   >
-                    Resend verification OTP →
-                  </Link>
-                </div>
-              ) : undefined
-            }
-          />
+                    <Link to="/login" className={styles.inlineLink}>
+                      Sign in instead →
+                    </Link>
+                    <Link
+                      to={`/verify-email?email=${encodeURIComponent(formError.attemptedEmail)}`}
+                      className={styles.inlineLink}
+                    >
+                      Resend verification OTP →
+                    </Link>
+                  </div>
+                ) : undefined
+              }
+            />
+          </div>
         ) : null}
 
-        <form onSubmit={handleSubmit(onSubmit)} className={styles.form} noValidate>
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className={styles.form}
+          aria-busy={isSubmitting}
+          aria-labelledby="register-title"
+          aria-describedby={
+            formError
+              ? 'register-instructions register-form-error'
+              : 'register-instructions'
+          }
+          noValidate
+        >
           <div className={styles.field}>
             <label htmlFor="register-name" className={styles.labelText}>
               Full name
@@ -120,11 +138,14 @@ export function RegisterPage() {
               autoComplete="name"
               disabled={isSubmitting}
               aria-invalid={errors.name ? 'true' : undefined}
+              aria-describedby={errors.name ? 'register-name-error' : undefined}
               className={`${styles.input} ${errors.name ? styles.inputInvalid : ''}`}
               {...register('name')}
             />
             {errors.name ? (
-              <span className={styles.fieldError}>{errors.name.message}</span>
+              <span id="register-name-error" className={styles.fieldError}>
+                {errors.name.message}
+              </span>
             ) : null}
           </div>
 
@@ -138,11 +159,16 @@ export function RegisterPage() {
               autoComplete="email"
               disabled={isSubmitting}
               aria-invalid={errors.email ? 'true' : undefined}
+              aria-describedby={
+                errors.email ? 'register-email-error' : undefined
+              }
               className={`${styles.input} ${errors.email ? styles.inputInvalid : ''}`}
               {...register('email')}
             />
             {errors.email ? (
-              <span className={styles.fieldError}>{errors.email.message}</span>
+              <span id="register-email-error" className={styles.fieldError}>
+                {errors.email.message}
+              </span>
             ) : null}
           </div>
 
@@ -151,7 +177,9 @@ export function RegisterPage() {
               <label htmlFor="register-roll" className={styles.labelText}>
                 Roll number
               </label>
-              <span className={styles.optionalHint}>Optional</span>
+              <span id="register-roll-help" className={styles.optionalHint}>
+                Optional
+              </span>
             </div>
             <input
               id="register-roll"
@@ -159,11 +187,16 @@ export function RegisterPage() {
               placeholder="e.g. BCS-123"
               disabled={isSubmitting}
               aria-invalid={errors.rollNumber ? 'true' : undefined}
+              aria-describedby={
+                errors.rollNumber
+                  ? 'register-roll-help register-roll-error'
+                  : 'register-roll-help'
+              }
               className={`${styles.input} ${errors.rollNumber ? styles.inputInvalid : ''}`}
               {...register('rollNumber')}
             />
             {errors.rollNumber ? (
-              <span className={styles.fieldError}>
+              <span id="register-roll-error" className={styles.fieldError}>
                 {errors.rollNumber.message}
               </span>
             ) : null}
@@ -178,13 +211,20 @@ export function RegisterPage() {
               autoComplete="new-password"
               disabled={isSubmitting}
               hasError={Boolean(errors.password)}
+              aria-describedby={
+                errors.password
+                  ? 'register-password-help register-password-error'
+                  : 'register-password-help'
+              }
               {...register('password')}
             />
-            <span className={styles.helperText}>
+            <span id="register-password-help" className={styles.helperText}>
               8 to 72 UTF-8 bytes. Passphrases welcome.
             </span>
             {errors.password ? (
-              <span className={styles.fieldError}>{errors.password.message}</span>
+              <span id="register-password-error" className={styles.fieldError}>
+                {errors.password.message}
+              </span>
             ) : null}
           </div>
 
@@ -197,10 +237,14 @@ export function RegisterPage() {
               autoComplete="new-password"
               disabled={isSubmitting}
               hasError={Boolean(errors.confirmPassword)}
+              visibilityLabel="password confirmation"
+              aria-describedby={
+                errors.confirmPassword ? 'register-confirm-error' : undefined
+              }
               {...register('confirmPassword')}
             />
             {errors.confirmPassword ? (
-              <span className={styles.fieldError}>
+              <span id="register-confirm-error" className={styles.fieldError}>
                 {errors.confirmPassword.message}
               </span>
             ) : null}

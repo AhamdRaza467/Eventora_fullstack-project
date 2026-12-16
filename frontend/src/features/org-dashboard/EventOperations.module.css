@@ -1,0 +1,306 @@
+/* Presentation only for Event Orders and Reports & Buyers. */
+.page {
+  composes: page from './OrganizationManagement.module.css';
+  --success-container: #edf5df;
+  --on-success-container: #35501c;
+  --warning-container: #fff3d7;
+  --on-warning-container: #72500d;
+  --info-container: #f0eafc;
+  --on-info-container: #50357c;
+  --surface-subtle: #eeebf3;
+  --on-surface-variant: var(--ah-muted);
+}
+.backLink {
+  composes: backLink from './OrganizationManagement.module.css';
+}
+.hero {
+  composes: pageHeading from './OrganizationManagement.module.css';
+}
+.page .hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding: clamp(22px, 2.4vw, 28px);
+}
+.hero .backLink {
+  color: var(--ah-stage-muted);
+  margin-bottom: 8px;
+}
+.hero .backLink:hover {
+  color: #fff;
+}
+.kicker {
+  composes: kicker from './OrganizationManagement.module.css';
+}
+.title {
+  composes: title from './OrganizationManagement.module.css';
+}
+.page .title {
+  font-size: clamp(28px, 3vw, 36px);
+}
+.subtitle {
+  composes: subtitle from './OrganizationManagement.module.css';
+}
+.headerActions,
+.paginationActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.headerActions {
+  flex-direction: column;
+  border-left: 1px solid #57446f;
+  padding-left: 24px;
+}
+.primaryBtn {
+  composes: primaryBtn from './OrganizationManagement.module.css';
+}
+.secondaryBtn {
+  composes: secondaryBtn from './OrganizationManagement.module.css';
+}
+.hero .secondaryBtn {
+  background: transparent;
+  color: #fff;
+  border-color: #8f80a6;
+}
+.hero .secondaryBtn:hover {
+  background: #3a2858;
+  color: #fff;
+  border-color: #d1c7e4;
+}
+.card {
+  composes: card from './OrganizationManagement.module.css';
+}
+.page .card {
+  padding: clamp(18px, 2.4vw, 28px);
+}
+.sectionHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sectionTitle {
+  composes: sectionTitle from './OrganizationManagement.module.css';
+}
+.helperText,
+.muted {
+  composes: helperText from './OrganizationManagement.module.css';
+}
+.filterPanel {
+  composes: card;
+}
+.page .filterPanel {
+  padding: 18px 20px;
+  gap: 10px;
+}
+.filterLabel {
+  color: var(--ah-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--ah-line);
+  border-radius: 100px;
+  background: var(--ah-panel);
+  color: var(--ah-muted);
+  font: 600 12px/1.5 var(--ah-body);
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+.chip:hover {
+  color: var(--ah-violet);
+  border-color: #b9a5e6;
+  background: #f5f0ff;
+}
+.chipActive,
+.chipActive:hover {
+  background: var(--ah-violet);
+  border-color: var(--ah-violet);
+  color: #fff;
+}
+.chip:active {
+  transform: translateY(1px);
+}
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.summaryCard {
+  composes: statCell from './OrganizationManagement.module.css';
+}
+.page .summaryCard {
+  background: var(--ah-panel);
+  border-color: var(--ah-line);
+  gap: 12px;
+}
+.summaryCard:first-child {
+  border-top: 3px solid var(--ah-violet);
+  background: #f7f3ff;
+}
+.metricLabel {
+  color: var(--ah-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.priceValue {
+  composes: statValue from './OrganizationManagement.module.css';
+}
+.page .priceValue {
+  color: var(--ah-ink);
+  font-size: clamp(22px, 2.2vw, 28px);
+}
+.tableWrap {
+  composes: tableWrap from './OrganizationManagement.module.css';
+  overscroll-behavior-x: contain;
+}
+.table {
+  composes: table from './OrganizationManagement.module.css';
+  line-height: 1.6;
+}
+.page .ordersTable {
+  min-width: 960px;
+}
+.table :is(th, td) {
+  vertical-align: top;
+}
+.table th {
+  white-space: nowrap;
+}
+.table td {
+  max-width: 260px;
+  transition: background-color 180ms ease;
+}
+.table tbody tr:hover td {
+  background: #faf8fe;
+}
+.table strong {
+  font-weight: 600;
+}
+.mono {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.identifier {
+  margin-top: 5px;
+  color: var(--ah-muted);
+  font:
+    11px/1.65 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+}
+.numeric {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dateCell {
+  min-width: 150px;
+  font-size: 12px;
+}
+.page .statusBadge {
+  border: 1px solid currentColor;
+  border-radius: 100px;
+  min-height: 28px;
+  padding: 3px 10px;
+  font: 600 11px/1.6 var(--ah-body);
+  white-space: nowrap;
+}
+.pagination {
+  composes: pagination from './OrganizationManagement.module.css';
+}
+.stateCard {
+  align-items: center;
+  text-align: center;
+  padding-block: 34px;
+  gap: 14px;
+}
+.stateMark {
+  composes: stateMark from './OrganizationManagement.module.css';
+  width: 48px;
+  line-height: 48px;
+  font-size: 26px;
+  border-radius: 14px;
+}
+.loading {
+  composes: loading from './OrganizationManagement.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.page .card .loading {
+  border: 0;
+  padding: 0;
+}
+.skeletonLines {
+  composes: skeletonLines from './OrganizationManagement.module.css';
+}
+.skeletonRow {
+  padding-block: 15px;
+  border-bottom: 1px solid #e9e3f1;
+}
+.skeletonRow:last-child {
+  border: 0;
+}
+.srOnly {
+  composes: srOnly from './OrganizationManagement.module.css';
+}
+@media (max-width: 1000px) {
+  .statsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .page .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .headerActions {
+    flex-direction: row;
+    border-left: 0;
+    border-top: 1px solid #57446f;
+    padding: 18px 0 0;
+  }
+}
+@media (max-width: 520px) {
+  .statsGrid {
+    grid-template-columns: 1fr;
+  }
+  .headerActions > a {
+    flex: 1 1 100%;
+  }
+  .paginationActions {
+    width: 100%;
+  }
+  .paginationActions button {
+    flex: 1;
+  }
+  .chip {
+    flex: 1 1 auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page.page,
+  .page *,
+  .page .skeletonLines span {
+    animation: none;
+    transition: none;
+  }
+  .page .chip:active {
+    transform: none;
+  }
+}

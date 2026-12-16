@@ -408,6 +408,7 @@
 /* Afterhours is opt-in through AuthShell; shared banners and route guards keep
    their existing styles outside this root. */
 .afterhoursAuth {
+  --transition-state: 180ms ease;
   --bg: var(--ah-paper);
   --surface: var(--ah-panel);
   --surface-warm: #f8f7fc;
@@ -640,6 +641,9 @@
 .afterhoursAuth .fieldError {
   line-height: 1.55;
 }
+.afterhoursAuth .fieldError {
+  font-weight: 500;
+}
 
 .afterhoursAuth
   :is(.cardSubtitle, .helperText, .fieldError, .bannerBody, .cardFooter) {
@@ -724,5 +728,12 @@
   }
   .afterhoursAuth .otpGrid {
     gap: 0.375rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .afterhoursAuth * {
+    transition: none;
+    animation: none;
   }
 }

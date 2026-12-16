@@ -10,10 +10,7 @@ import {
 import { resendVerificationOtp, verifyEmailOtp } from '../auth.api';
 import { useAuth } from '../auth-context';
 import { parseApiError } from '../auth-errors';
-import {
-  type VerifyEmailFormValues,
-  verifyEmailSchema,
-} from '../auth.schemas';
+import { type VerifyEmailFormValues, verifyEmailSchema } from '../auth.schemas';
 import { AuthBanner } from '../components/AuthBanner';
 import { AuthShell } from '../components/AuthShell';
 import styles from '../components/Auth.module.css';
@@ -32,8 +29,7 @@ export function VerifyEmailPage() {
   const { setAuthNotice } = useAuth();
 
   const routeState = (location.state as VerifyLocationState | null) ?? null;
-  const initialEmail =
-    routeState?.email ?? searchParams.get('email') ?? '';
+  const initialEmail = routeState?.email ?? searchParams.get('email') ?? '';
 
   const { secondsLeft, formatted, start } = useCountdown(
     routeState?.justRegistered ? 60 : 0,
@@ -126,8 +122,10 @@ export function VerifyEmailPage() {
       <main className={styles.card}>
         <div className={styles.cardHeader}>
           <span className={styles.kicker}>EMAIL VERIFICATION</span>
-          <h1 className={styles.cardTitle}>Enter 6-digit verification code</h1>
-          <p className={styles.cardSubtitle}>
+          <h1 id="verify-title" className={styles.cardTitle}>
+            Enter 6-digit verification code
+          </h1>
+          <p id="verify-instructions" className={styles.cardSubtitle}>
             {initialEmail ? (
               <>
                 Verification code for{' '}
@@ -145,14 +143,27 @@ export function VerifyEmailPage() {
         ) : null}
 
         {errorMessage ? (
-          <AuthBanner
-            tone="error"
-            title="Verification Failed"
-            message={errorMessage}
-          />
+          <div id="verify-form-error">
+            <AuthBanner
+              tone="error"
+              title="Verification Failed"
+              message={errorMessage}
+            />
+          </div>
         ) : null}
 
-        <form onSubmit={handleSubmit(onSubmit)} className={styles.form} noValidate>
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className={styles.form}
+          aria-busy={isSubmitting}
+          aria-labelledby="verify-title"
+          aria-describedby={
+            errorMessage
+              ? 'verify-instructions verify-form-error'
+              : 'verify-instructions'
+          }
+          noValidate
+        >
           <div className={styles.field}>
             <label htmlFor="verify-email" className={styles.labelText}>
               Email address
@@ -163,21 +174,33 @@ export function VerifyEmailPage() {
               autoComplete="email"
               disabled={isSubmitting || isResending}
               aria-invalid={errors.email ? 'true' : undefined}
+              aria-describedby={errors.email ? 'verify-email-error' : undefined}
               className={`${styles.input} ${errors.email ? styles.inputInvalid : ''}`}
               {...register('email')}
             />
             {errors.email ? (
-              <span className={styles.fieldError}>{errors.email.message}</span>
+              <span id="verify-email-error" className={styles.fieldError}>
+                {errors.email.message}
+              </span>
             ) : null}
           </div>
 
           <div className={styles.field}>
-            <span className={styles.labelText}>6-digit verification code</span>
+            <span id="verify-otp-label" className={styles.labelText}>
+              6-digit verification code
+            </span>
             <Controller
               name="otp"
               control={control}
               render={({ field }) => (
                 <OtpInput
+                  id="verify-otp"
+                  labelledBy="verify-otp-label"
+                  describedBy={
+                    errors.otp
+                      ? 'verify-otp-help verify-otp-error'
+                      : 'verify-otp-help'
+                  }
                   value={field.value}
                   onChange={field.onChange}
                   disabled={isSubmitting}
@@ -186,8 +209,14 @@ export function VerifyEmailPage() {
                 />
               )}
             />
+            <span id="verify-otp-help" className={styles.helperText}>
+              Enter all six digits. You can paste a code or use Left and Right
+              arrow keys.
+            </span>
             {errors.otp ? (
-              <span className={styles.fieldError}>{errors.otp.message}</span>
+              <span id="verify-otp-error" className={styles.fieldError}>
+                {errors.otp.message}
+              </span>
             ) : null}
           </div>
 

@@ -108,8 +108,10 @@ export function LoginPage() {
     >
       <main className={styles.card}>
         <div className={styles.cardHeader}>
-          <h1 className={styles.cardTitle}>Sign in to your account</h1>
-          <p className={styles.cardSubtitle}>
+          <h1 id="login-title" className={styles.cardTitle}>
+            Sign in to your account
+          </h1>
+          <p id="login-instructions" className={styles.cardSubtitle}>
             Your permissions are loaded automatically after sign-in.
           </p>
         </div>
@@ -123,31 +125,46 @@ export function LoginPage() {
         ) : null}
 
         {loginError ? (
-          <AuthBanner
-            tone={loginError.code === 'EMAIL_NOT_VERIFIED' ? 'warning' : 'error'}
-            title={
-              loginError.code === 'ACCOUNT_NOT_ACTIVE'
-                ? 'Account Suspended / Access Restricted'
-                : loginError.code === 'EMAIL_NOT_VERIFIED'
-                  ? 'Email Verification Required'
-                  : undefined
-            }
-            message={loginError.message}
-            action={
-              loginError.code === 'EMAIL_NOT_VERIFIED' &&
-              loginError.emailAttempt ? (
-                <Link
-                  to={`/verify-email?email=${encodeURIComponent(loginError.emailAttempt)}`}
-                  className={styles.inlineLink}
-                >
-                  Verify your email now →
-                </Link>
-              ) : undefined
-            }
-          />
+          <div id="login-form-error">
+            <AuthBanner
+              tone={
+                loginError.code === 'EMAIL_NOT_VERIFIED' ? 'warning' : 'error'
+              }
+              title={
+                loginError.code === 'ACCOUNT_NOT_ACTIVE'
+                  ? 'Account Suspended / Access Restricted'
+                  : loginError.code === 'EMAIL_NOT_VERIFIED'
+                    ? 'Email Verification Required'
+                    : undefined
+              }
+              message={loginError.message}
+              action={
+                loginError.code === 'EMAIL_NOT_VERIFIED' &&
+                loginError.emailAttempt ? (
+                  <Link
+                    to={`/verify-email?email=${encodeURIComponent(loginError.emailAttempt)}`}
+                    className={styles.inlineLink}
+                  >
+                    Verify your email now →
+                  </Link>
+                ) : undefined
+              }
+            />
+          </div>
         ) : null}
 
-        <form onSubmit={handleSubmit(onSubmit)} className={styles.form} noValidate>
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className={styles.form}
+          aria-busy={isSubmitting}
+          aria-labelledby="login-title"
+          aria-describedby={
+            loginError
+              ? 'login-instructions login-form-error'
+              : 'login-instructions'
+          }
+          noValidate
+        >
           <div className={styles.field}>
             <label htmlFor="login-email" className={styles.labelText}>
               Email address
@@ -158,11 +175,14 @@ export function LoginPage() {
               autoComplete="email"
               disabled={isSubmitting}
               aria-invalid={errors.email ? 'true' : undefined}
+              aria-describedby={errors.email ? 'login-email-error' : undefined}
               className={`${styles.input} ${errors.email ? styles.inputInvalid : ''}`}
               {...register('email')}
             />
             {errors.email ? (
-              <span className={styles.fieldError}>{errors.email.message}</span>
+              <span id="login-email-error" className={styles.fieldError}>
+                {errors.email.message}
+              </span>
             ) : null}
           </div>
 
@@ -180,10 +200,15 @@ export function LoginPage() {
               autoComplete="current-password"
               disabled={isSubmitting}
               hasError={Boolean(errors.password)}
+              aria-describedby={
+                errors.password ? 'login-password-error' : undefined
+              }
               {...register('password')}
             />
             {errors.password ? (
-              <span className={styles.fieldError}>{errors.password.message}</span>
+              <span id="login-password-error" className={styles.fieldError}>
+                {errors.password.message}
+              </span>
             ) : null}
           </div>
 

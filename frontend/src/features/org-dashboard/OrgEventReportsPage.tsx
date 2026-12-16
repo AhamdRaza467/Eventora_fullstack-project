@@ -4,10 +4,12 @@ import { Link, useParams } from 'react-router-dom';
 import { parseApiError } from '../../api/api-errors';
 import { formatTicketStatus } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
-import checkinStyles from '../checkin/Checkin.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
 import { fetchOrgEventDetails } from '../events/events.api';
 import { formatPricePkr } from '../events/events.formatters';
 import orderStyles from '../orders/Orders.module.css';
+import styles from './EventOperations.module.css';
+import { EventOperationsLoading } from './EventOperationsLoading';
 import { fetchEventBuyers, fetchEventStats } from './org-reports.api';
 
 function ticketBadgeClass(status: string): string {
@@ -30,27 +32,41 @@ export function OrgEventReportsPage() {
   const statsQuery = useQuery({
     queryKey: ['organizations', organizationId, 'events', eventId, 'stats'],
     queryFn: () => fetchEventStats(organizationId, eventId),
-    enabled: Boolean(organizationId) && Boolean(eventId) && eventQuery.isSuccess,
+    enabled:
+      Boolean(organizationId) && Boolean(eventId) && eventQuery.isSuccess,
     retry: false,
   });
 
   const buyersQuery = useQuery({
-    queryKey: ['organizations', organizationId, 'events', eventId, 'buyers', page],
-    queryFn: () => fetchEventBuyers(organizationId, eventId, { page, limit: 20 }),
-    enabled: Boolean(organizationId) && Boolean(eventId) && eventQuery.isSuccess,
+    queryKey: [
+      'organizations',
+      organizationId,
+      'events',
+      eventId,
+      'buyers',
+      page,
+    ],
+    queryFn: () =>
+      fetchEventBuyers(organizationId, eventId, { page, limit: 20 }),
+    enabled:
+      Boolean(organizationId) && Boolean(eventId) && eventQuery.isSuccess,
     retry: false,
   });
 
   if (eventQuery.isLoading) {
-    return <div className={orderStyles.card}>Loading event reports…</div>;
+    return (
+      <section className={`${afterhours.theme} ${styles.page}`}>
+        <EventOperationsLoading message="Loading event reports…" />
+      </section>
+    );
   }
 
   if (eventQuery.isError || !eventQuery.data) {
     return (
-      <section className={orderStyles.page}>
+      <section className={`${afterhours.theme} ${styles.page}`}>
         <Link
           to={`/organizations/${organizationId}/events`}
-          className={orderStyles.backLink}
+          className={styles.backLink}
         >
           ← Back to Events
         </Link>
@@ -73,42 +89,42 @@ export function OrgEventReportsPage() {
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
 
   return (
-    <section className={orderStyles.page}>
-      <div className={orderStyles.headerRow}>
+    <section
+      className={`${afterhours.theme} ${styles.page}`}
+      aria-labelledby="event-reports-title"
+    >
+      <header className={styles.hero}>
         <div>
           <Link
             to={`/organizations/${organizationId}/events/${eventId}`}
-            className={orderStyles.backLink}
+            className={styles.backLink}
           >
             ← Back to {event.title}
           </Link>
-          <span
-            className={orderStyles.kicker}
-            style={{ display: 'block', marginTop: '0.5rem' }}
-          >
-            EVENT REPORTS &amp; BUYERS
-          </span>
-          <h1 className={orderStyles.title}>{event.title} — Analytics</h1>
-          <p className={orderStyles.subtitle}>
+          <span className={styles.kicker}>EVENT REPORTS &amp; BUYERS</span>
+          <h1 id="event-reports-title" className={styles.title}>
+            {event.title} — Analytics
+          </h1>
+          <p className={styles.subtitle}>
             Read-only sales revenue, attendance rate, and ticket holder list.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <nav className={styles.headerActions} aria-label="Event report tools">
           <Link
             to={`/organizations/${organizationId}/events/${eventId}/orders`}
-            className={orderStyles.secondaryBtn}
+            className={styles.primaryBtn}
           >
             Event Orders
           </Link>
           <Link
             to={`/organizations/${organizationId}/events/${eventId}/scanners`}
-            className={orderStyles.secondaryBtn}
+            className={styles.secondaryBtn}
           >
             Scanners
           </Link>
-        </div>
-      </div>
+        </nav>
+      </header>
 
       {statsQuery.isError ? (
         <AuthBanner
@@ -118,51 +134,64 @@ export function OrgEventReportsPage() {
       ) : stats ? (
         <>
           <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-              gap: '1rem',
-            }}
+            className={styles.statsGrid}
+            role="group"
+            aria-label="Event statistics"
           >
-            <div className={orderStyles.summaryCard}>
-              <span className={orderStyles.kicker}>Paid Revenue</span>
-              <strong className={orderStyles.priceValue}>
+            <div className={styles.summaryCard}>
+              <span className={styles.metricLabel}>Paid Revenue</span>
+              <strong className={styles.priceValue}>
                 {formatPricePkr(stats.revenuePaisa)}
               </strong>
             </div>
-            <div className={orderStyles.summaryCard}>
-              <span className={orderStyles.kicker}>Tickets Sold</span>
-              <strong className={orderStyles.priceValue}>
-                {stats.ticketsSold}
-              </strong>
+            <div className={styles.summaryCard}>
+              <span className={styles.metricLabel}>Tickets Sold</span>
+              <strong className={styles.priceValue}>{stats.ticketsSold}</strong>
             </div>
-            <div className={orderStyles.summaryCard}>
-              <span className={orderStyles.kicker}>Checked In / Valid</span>
-              <strong className={orderStyles.priceValue}>
+            <div className={styles.summaryCard}>
+              <span className={styles.metricLabel}>Checked In / Valid</span>
+              <strong className={styles.priceValue}>
                 {stats.checkedIn} / {stats.validTickets}
               </strong>
             </div>
-            <div className={orderStyles.summaryCard}>
-              <span className={orderStyles.kicker}>Attendance Rate</span>
-              <strong className={orderStyles.priceValue}>
+            <div className={styles.summaryCard}>
+              <span className={styles.metricLabel}>Attendance Rate</span>
+              <strong className={styles.priceValue}>
                 {stats.attendanceRate.toFixed(2)}%
               </strong>
             </div>
           </div>
 
-          <div className={orderStyles.card}>
-            <h2 className={orderStyles.sectionTitle}>Sales by Ticket Tier</h2>
+          <div className={styles.card}>
+            <div className={styles.sectionHeading}>
+              <h2 id="tier-sales-title" className={styles.sectionTitle}>
+                Sales by Ticket Tier
+              </h2>
+              <p id="tiers-scroll-hint" className={styles.helperText}>
+                Ticket sales and capacity by tier. Scroll horizontally to view
+                all columns.
+              </p>
+            </div>
             {stats.byTicketType.length === 0 ? (
-              <p className={orderStyles.muted}>No ticket tiers configured.</p>
+              <p className={styles.muted}>No ticket tiers configured.</p>
             ) : (
-              <div className={checkinStyles.tableWrap}>
-                <table className={checkinStyles.table}>
+              <div
+                className={styles.tableWrap}
+                role="region"
+                tabIndex={0}
+                aria-labelledby="tier-sales-title"
+                aria-describedby="tiers-scroll-hint"
+              >
+                <table className={styles.table}>
+                  <caption className={styles.srOnly}>
+                    Sales by ticket tier
+                  </caption>
                   <thead>
                     <tr>
-                      <th>Ticket Type</th>
-                      <th>Sold</th>
-                      <th>Capacity</th>
-                      <th>Fill Rate</th>
+                      <th scope="col">Ticket Type</th>
+                      <th scope="col">Sold</th>
+                      <th scope="col">Capacity</th>
+                      <th scope="col">Fill Rate</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -176,9 +205,9 @@ export function OrgEventReportsPage() {
                           <td>
                             <strong>{tier.name}</strong>
                           </td>
-                          <td className={orderStyles.mono}>{tier.sold}</td>
-                          <td className={orderStyles.mono}>{tier.quantity}</td>
-                          <td className={orderStyles.mono}>{pct}%</td>
+                          <td className={styles.numeric}>{tier.sold}</td>
+                          <td className={styles.numeric}>{tier.quantity}</td>
+                          <td className={styles.numeric}>{pct}%</td>
                         </tr>
                       );
                     })}
@@ -189,16 +218,22 @@ export function OrgEventReportsPage() {
           </div>
         </>
       ) : (
-        <div className={orderStyles.card}>Loading event statistics…</div>
+        <EventOperationsLoading
+          message="Loading event statistics…"
+          variant="stats"
+        />
       )}
 
-      <div className={orderStyles.card}>
-        <div>
-          <h2 className={orderStyles.sectionTitle}>
+      <div className={styles.card}>
+        <div className={styles.sectionHeading}>
+          <h2 id="buyers-title" className={styles.sectionTitle}>
             Buyers &amp; Check-in List ({meta?.total ?? buyers.length})
           </h2>
-          <p className={orderStyles.helperText}>
+          <p className={styles.helperText}>
             One row per issued ticket, ordered alphabetically by attendee name.
+          </p>
+          <p id="buyers-scroll-hint" className={styles.helperText}>
+            Scroll horizontally to view all columns.
           </p>
         </div>
 
@@ -208,20 +243,29 @@ export function OrgEventReportsPage() {
             message={parseApiError(buyersQuery.error).message}
           />
         ) : buyersQuery.isLoading ? (
-          <p className={orderStyles.muted}>Loading buyers list…</p>
+          <EventOperationsLoading message="Loading buyers list…" />
         ) : buyers.length === 0 ? (
-          <p className={orderStyles.muted}>
+          <p className={styles.muted} role="status">
             No tickets have been issued for this event yet.
           </p>
         ) : (
-          <div className={checkinStyles.tableWrap}>
-            <table className={checkinStyles.table}>
+          <div
+            className={styles.tableWrap}
+            role="region"
+            tabIndex={0}
+            aria-labelledby="buyers-title"
+            aria-describedby="buyers-scroll-hint"
+          >
+            <table className={styles.table}>
+              <caption className={styles.srOnly}>
+                Ticket holders and check-in status
+              </caption>
               <thead>
                 <tr>
-                  <th>Attendee</th>
-                  <th>Ticket Type</th>
-                  <th>Purchaser</th>
-                  <th>Status</th>
+                  <th scope="col">Attendee</th>
+                  <th scope="col">Ticket Type</th>
+                  <th scope="col">Purchaser</th>
+                  <th scope="col">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -233,7 +277,9 @@ export function OrgEventReportsPage() {
                     <td>{row.ticketTypeName}</td>
                     <td>{row.purchaserName}</td>
                     <td>
-                      <span className={ticketBadgeClass(row.status)}>
+                      <span
+                        className={`${styles.statusBadge} ${ticketBadgeClass(row.status)}`}
+                      >
                         {formatTicketStatus(row.status)}
                       </span>
                     </td>
@@ -245,14 +291,14 @@ export function OrgEventReportsPage() {
         )}
 
         {meta && meta.total > meta.limit ? (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className={orderStyles.helperText}>
+          <nav className={styles.pagination} aria-label="Buyer list pages">
+            <span className={styles.helperText} role="status">
               Page {meta.page} of {totalPages} ({meta.total} tickets)
             </span>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <div className={styles.paginationActions}>
               <button
                 type="button"
-                className={orderStyles.secondaryBtn}
+                className={styles.secondaryBtn}
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
@@ -260,14 +306,14 @@ export function OrgEventReportsPage() {
               </button>
               <button
                 type="button"
-                className={orderStyles.secondaryBtn}
+                className={styles.secondaryBtn}
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
                 Next
               </button>
             </div>
-          </div>
+          </nav>
         ) : null}
       </div>
     </section>

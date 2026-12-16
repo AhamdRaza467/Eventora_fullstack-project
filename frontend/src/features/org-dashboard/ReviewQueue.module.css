@@ -1,0 +1,186 @@
+/* Only the organization review/refund queue opts into these presentation rules. */
+.queue {
+  min-width: 0;
+}
+.queueList {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.reviewCard {
+  composes: card from './EventOperations.module.css';
+}
+.queue .reviewCard {
+  border-top: 3px solid #c3b1eb;
+  gap: 22px;
+  transition: border-color 180ms ease;
+}
+.reviewCard:focus-within {
+  border-top-color: var(--ah-violet);
+}
+.cardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.orderHeading {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.reason {
+  color: var(--ah-violet);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  overflow-wrap: anywhere;
+}
+.reference {
+  color: var(--ah-muted);
+  font:
+    12px/1.65 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.dlRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px 16px;
+  border: 1px solid #e8e2f0;
+  border-radius: 12px;
+  background: #faf8fd;
+}
+.dlRow dt {
+  color: var(--ah-muted);
+  font-size: 12px;
+}
+.dlRow dd {
+  margin: 0;
+  color: var(--ah-ink);
+  font-size: 14px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.actionsPanel,
+.refundPanel {
+  border-top: 1px solid var(--ah-line);
+  padding-top: 20px;
+}
+.actionsPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+.resolutionActions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 18px;
+  border: 1px solid #ded3f1;
+  border-radius: 14px;
+  background: #f8f5fe;
+}
+.actionLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ah-muted);
+}
+.buttonRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.queue .refundBtn {
+  color: #72500d;
+  border-color: #dcc490;
+  background: #fff8ea;
+}
+.queue .refundBtn:hover:not(:disabled) {
+  color: #654208;
+  border-color: #b38b40;
+  background: #fff0cf;
+}
+.form {
+  composes: form from './OrganizationManagement.module.css';
+}
+.queue .form {
+  gap: 20px;
+  padding: clamp(18px, 2.5vw, 24px);
+  background: #f8f5fe;
+  border: 1px solid #ded3f1;
+  border-radius: 16px;
+  animation: refundFormEnter 180ms ease-out;
+}
+.formHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.queue .formTitle {
+  margin: 0;
+  color: var(--ah-ink);
+  font: 600 19px/1.3 var(--ah-heading);
+  letter-spacing: -0.4px;
+}
+.field {
+  composes: field from './OrganizationManagement.module.css';
+}
+.labelText {
+  composes: labelText from './OrganizationManagement.module.css';
+}
+.input {
+  composes: input from './OrganizationManagement.module.css';
+}
+.queue .input:disabled {
+  color: var(--ah-muted);
+  background: #efebf5;
+  cursor: not-allowed;
+}
+@keyframes refundFormEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 600px) {
+  .dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .buttonRow {
+    align-items: stretch;
+    width: 100%;
+  }
+  .buttonRow button,
+  .actionsPanel > button,
+  .refundPanel > button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .queue .reviewCard,
+  .queue .form,
+  .queue .input {
+    animation: none;
+    transition: none;
+  }
+}

@@ -8,9 +8,15 @@ import {
   formatReviewReason,
 } from '../../utils/status-labels';
 import { AuthBanner } from '../auth/components/AuthBanner';
-import { formatEventDateTime, formatPricePkr } from '../events/events.formatters';
+import {
+  formatEventDateTime,
+  formatPricePkr,
+} from '../events/events.formatters';
 import { statusBadgeClass } from '../orders/order-status-badge';
-import styles from '../orders/Orders.module.css';
+import afterhours from '../../styles/Afterhours.module.css';
+import styles from './EventOperations.module.css';
+import { EventOperationsLoading } from './EventOperationsLoading';
+import queueStyles from './ReviewQueue.module.css';
 import {
   fetchOrgNeedsReviewOrders,
   issueOrgReviewTickets,
@@ -78,39 +84,54 @@ function ReviewOrderCard({
     order.payment?.status === 'SUCCESSFUL';
 
   return (
-    <article className={styles.card}>
-      <div className={styles.headerRow}>
-        <div>
-          <span className={styles.kicker}>
+    <article
+      className={queueStyles.reviewCard}
+      aria-labelledby={`review-order-${order.id}`}
+      aria-busy={Boolean(busyAction)}
+    >
+      <div className={queueStyles.cardHeader}>
+        <div className={queueStyles.orderHeading}>
+          <span className={queueStyles.reason}>
             {order.reviewReason
               ? formatReviewReason(order.reviewReason)
               : 'Under Review'}
           </span>
-          <h2 className={styles.sectionTitle}>{order.event.title}</h2>
-          <p className={styles.mono}>{order.id}</p>
+          <h2 id={`review-order-${order.id}`} className={styles.sectionTitle}>
+            {order.event.title}
+          </h2>
+          <p className={queueStyles.reference}>
+            <span className={styles.srOnly}>Order reference: </span>
+            {order.id}
+          </p>
         </div>
-        <span className={statusBadgeClass(order.status)}>
+        <span
+          className={`${styles.statusBadge} ${statusBadgeClass(order.status)}`}
+        >
           {formatOrderStatus(order.status)}
         </span>
       </div>
 
-      {errorMsg ? <AuthBanner tone="error" message={errorMsg} /> : null}
+      {errorMsg ? (
+        <div id={`review-error-${order.id}`}>
+          <AuthBanner tone="error" message={errorMsg} />
+        </div>
+      ) : null}
 
-      <dl className={styles.dl}>
-        <div className={styles.dlRow}>
+      <dl className={queueStyles.dl}>
+        <div className={queueStyles.dlRow}>
           <dt className={styles.muted}>Purchaser</dt>
           <dd>
             <strong>{order.purchaser.name}</strong>
           </dd>
         </div>
-        <div className={styles.dlRow}>
+        <div className={queueStyles.dlRow}>
           <dt className={styles.muted}>Tickets</dt>
           <dd>
             {order.ticketType.name} × {order.quantity} (
             {formatPricePkr(order.totalAmountPaisa)})
           </dd>
         </div>
-        <div className={styles.dlRow}>
+        <div className={queueStyles.dlRow}>
           <dt className={styles.muted}>Payment status</dt>
           <dd className={styles.mono}>
             {order.payment
@@ -119,7 +140,7 @@ function ReviewOrderCard({
           </dd>
         </div>
         {order.reviewRequiredAt ? (
-          <div className={styles.dlRow}>
+          <div className={queueStyles.dlRow}>
             <dt className={styles.muted}>Flagged for review</dt>
             <dd className={styles.mono}>
               {formatEventDateTime(order.reviewRequiredAt)}
@@ -129,7 +150,10 @@ function ReviewOrderCard({
       </dl>
 
       {order.status === 'REVIEW_REQUIRED' ? (
-        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+        <section
+          className={queueStyles.actionsPanel}
+          aria-label="Order review actions"
+        >
           <button
             type="button"
             disabled={Boolean(busyAction)}
@@ -146,44 +170,49 @@ function ReviewOrderCard({
           </button>
 
           {canResolveSuccess ? (
-            <>
-              <button
-                type="button"
-                disabled={Boolean(busyAction)}
-                onClick={() =>
-                  void runAction(
-                    'issue',
-                    () => issueOrgReviewTickets(organizationId, order.id),
-                    `Issued tickets and completed order ${order.id}.`,
-                  )
-                }
-                className={styles.primaryBtn}
-              >
-                {busyAction === 'issue' ? 'Issuing…' : 'Issue Tickets'}
-              </button>
-              <button
-                type="button"
-                disabled={Boolean(busyAction)}
-                onClick={() =>
-                  void runAction(
-                    'start-refund',
-                    () => startOrgManualRefund(organizationId, order.id),
-                    `Moved order ${order.id} to REFUND_PENDING. Send refund externally, then mark refunded.`,
-                  )
-                }
-                className={styles.secondaryBtn}
-              >
-                {busyAction === 'start-refund'
-                  ? 'Starting…'
-                  : 'Start Manual Refund'}
-              </button>
-            </>
+            <div className={queueStyles.resolutionActions}>
+              <p className={queueStyles.actionLabel}>
+                Ticket &amp; refund actions
+              </p>
+              <div className={queueStyles.buttonRow}>
+                <button
+                  type="button"
+                  disabled={Boolean(busyAction)}
+                  onClick={() =>
+                    void runAction(
+                      'issue',
+                      () => issueOrgReviewTickets(organizationId, order.id),
+                      `Issued tickets and completed order ${order.id}.`,
+                    )
+                  }
+                  className={styles.primaryBtn}
+                >
+                  {busyAction === 'issue' ? 'Issuing…' : 'Issue Tickets'}
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(busyAction)}
+                  onClick={() =>
+                    void runAction(
+                      'start-refund',
+                      () => startOrgManualRefund(organizationId, order.id),
+                      `Moved order ${order.id} to REFUND_PENDING. Send refund externally, then mark refunded.`,
+                    )
+                  }
+                  className={`${styles.secondaryBtn} ${queueStyles.refundBtn}`}
+                >
+                  {busyAction === 'start-refund'
+                    ? 'Starting…'
+                    : 'Start Manual Refund'}
+                </button>
+              </div>
+            </div>
           ) : null}
-        </div>
+        </section>
       ) : null}
 
       {order.status === 'REFUND_PENDING' ? (
-        <div>
+        <div className={queueStyles.refundPanel}>
           {!showRefundForm ? (
             <button
               type="button"
@@ -195,35 +224,54 @@ function ReviewOrderCard({
           ) : (
             <form
               onSubmit={(e) => void handleCompleteRefund(e)}
-              className={styles.form}
-              style={{
-                borderTop: '1px solid var(--outline-variant)',
-                paddingTop: '0.9rem',
-              }}
+              className={queueStyles.form}
+              aria-labelledby={`refund-title-${order.id}`}
+              aria-describedby={
+                errorMsg ? `review-error-${order.id}` : undefined
+              }
               noValidate
             >
-              <div className={styles.field}>
+              <div className={queueStyles.formHeading}>
+                <h3
+                  id={`refund-title-${order.id}`}
+                  className={queueStyles.formTitle}
+                >
+                  Refund completion
+                </h3>
+                <p className={styles.helperText}>
+                  Record the external refund reference and optional note.
+                </p>
+              </div>
+              <div className={queueStyles.field}>
                 <label
                   htmlFor={`refund-ref-${order.id}`}
-                  className={styles.labelText}
+                  className={queueStyles.labelText}
                 >
                   External refund reference *
                 </label>
                 <input
                   id={`refund-ref-${order.id}`}
                   type="text"
+                  aria-required="true"
+                  aria-describedby={`refund-ref-help-${order.id}`}
                   maxLength={100}
                   placeholder="BANK-REF-123456"
                   value={refundReference}
                   onChange={(e) => setRefundReference(e.target.value)}
                   disabled={Boolean(busyAction)}
-                  className={styles.input}
+                  className={queueStyles.input}
                 />
+                <p
+                  id={`refund-ref-help-${order.id}`}
+                  className={styles.helperText}
+                >
+                  Required, 1–100 characters.
+                </p>
               </div>
-              <div className={styles.field}>
+              <div className={queueStyles.field}>
                 <label
                   htmlFor={`refund-note-${order.id}`}
-                  className={styles.labelText}
+                  className={queueStyles.labelText}
                 >
                   Note (optional)
                 </label>
@@ -235,10 +283,10 @@ function ReviewOrderCard({
                   value={refundNote}
                   onChange={(e) => setRefundNote(e.target.value)}
                   disabled={Boolean(busyAction)}
-                  className={styles.input}
+                  className={queueStyles.input}
                 />
               </div>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className={queueStyles.buttonRow}>
                 <button
                   type="submit"
                   disabled={Boolean(busyAction)}
@@ -309,12 +357,20 @@ export function OrgNeedsReviewPage() {
   }
 
   if (orgQuery.isLoading) {
-    return <div className={styles.card}>Loading organization review queue…</div>;
+    return (
+      <section
+        className={`${afterhours.theme} ${styles.page} ${queueStyles.queue}`}
+      >
+        <EventOperationsLoading message="Loading organization review queue…" />
+      </section>
+    );
   }
 
   if (orgQuery.isError || !orgQuery.data) {
     return (
-      <section className={styles.page}>
+      <section
+        className={`${afterhours.theme} ${styles.page} ${queueStyles.queue}`}
+      >
         <Link to="/organizations" className={styles.backLink}>
           ← Back to Organizations
         </Link>
@@ -336,61 +392,69 @@ export function OrgNeedsReviewPage() {
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
 
   return (
-    <section className={styles.page}>
-      <div className={styles.headerRow}>
+    <section
+      className={`${afterhours.theme} ${styles.page} ${queueStyles.queue}`}
+      aria-labelledby="review-queue-title"
+    >
+      <header className={styles.hero}>
         <div>
           <Link to={`/organizations/${org.id}`} className={styles.backLink}>
             ← Back to {org.name}
           </Link>
-          <span
-            className={styles.kicker}
-            style={{ display: 'block', marginTop: '0.5rem' }}
-          >
+          <span className={styles.kicker}>
             PAYMENT REVIEW &amp; MANUAL REFUNDS
           </span>
-          <h1 className={styles.title}>{org.name} — Needs Review</h1>
+          <h1 id="review-queue-title" className={styles.title}>
+            {org.name} — Needs Review
+          </h1>
           <p className={styles.subtitle}>
             Resolve flagged payments by re-checking provider status, issuing
             tickets when eligible, or tracking manual external refunds.
           </p>
         </div>
 
-        <Link
-          to={`/organizations/${org.id}/events`}
-          className={styles.secondaryBtn}
-        >
-          Manage Events
-        </Link>
-      </div>
+        <div className={styles.headerActions}>
+          <Link
+            to={`/organizations/${org.id}/events`}
+            className={styles.primaryBtn}
+          >
+            Manage Events
+          </Link>
+        </div>
+      </header>
 
       {bannerMsg ? <AuthBanner tone="success" message={bannerMsg} /> : null}
 
-      <div
-        className={styles.filterRow}
-        role="group"
-        aria-label="Filter needs-review orders"
-      >
-        {(
-          [
-            { label: 'Needs Review & Refund Pending', value: '' },
-            { label: 'Review Required', value: 'REVIEW_REQUIRED' },
-            { label: 'Refund Pending', value: 'REFUND_PENDING' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.label}
-            type="button"
-            onClick={() => {
-              setStatusFilter(tab.value);
-              setPage(1);
-            }}
-            className={`${styles.chip} ${
-              statusFilter === tab.value ? styles.chipActive : ''
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className={styles.filterPanel}>
+        <span className={styles.filterLabel}>Queue status</span>
+        <div
+          className={styles.filterRow}
+          role="group"
+          aria-label="Filter needs-review orders"
+        >
+          {(
+            [
+              { label: 'Needs Review & Refund Pending', value: '' },
+              { label: 'Review Required', value: 'REVIEW_REQUIRED' },
+              { label: 'Refund Pending', value: 'REFUND_PENDING' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              aria-pressed={statusFilter === tab.value}
+              onClick={() => {
+                setStatusFilter(tab.value);
+                setPage(1);
+              }}
+              className={`${styles.chip} ${
+                statusFilter === tab.value ? styles.chipActive : ''
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {reviewQuery.isError ? (
@@ -399,9 +463,12 @@ export function OrgNeedsReviewPage() {
           message={parseApiError(reviewQuery.error).message}
         />
       ) : reviewQuery.isLoading ? (
-        <div className={styles.card}>Loading orders requiring review…</div>
+        <EventOperationsLoading message="Loading orders requiring review…" />
       ) : orders.length === 0 ? (
-        <div className={styles.card}>
+        <div className={`${styles.card} ${styles.stateCard}`} role="status">
+          <span className={styles.stateMark} aria-hidden="true">
+            ◇
+          </span>
           <h2 className={styles.sectionTitle}>Queue Clear</h2>
           <p className={styles.muted}>
             No orders currently require organizer review or refund resolution.
@@ -409,7 +476,7 @@ export function OrgNeedsReviewPage() {
         </div>
       ) : (
         <>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className={queueStyles.queueList}>
             {orders.map((order) => (
               <ReviewOrderCard
                 key={order.id}
@@ -421,11 +488,11 @@ export function OrgNeedsReviewPage() {
           </div>
 
           {meta && meta.total > meta.limit ? (
-            <div className={styles.pagination}>
-              <span className={styles.helperText}>
+            <nav className={styles.pagination} aria-label="Review queue pages">
+              <span className={styles.helperText} role="status">
                 Page {meta.page} of {totalPages} ({meta.total} total)
               </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className={styles.paginationActions}>
                 <button
                   type="button"
                   className={styles.secondaryBtn}
@@ -443,7 +510,7 @@ export function OrgNeedsReviewPage() {
                   Next
                 </button>
               </div>
-            </div>
+            </nav>
           ) : null}
         </>
       )}

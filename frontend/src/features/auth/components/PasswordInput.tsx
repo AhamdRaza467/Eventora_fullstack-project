@@ -1,13 +1,19 @@
 import { forwardRef, useState, type InputHTMLAttributes } from 'react';
 import styles from './Auth.module.css';
 
-interface PasswordInputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
+interface PasswordInputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type'
+> {
   hasError?: boolean;
+  visibilityLabel?: string;
 }
 
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
-  function PasswordInput({ hasError, className, ...props }, ref) {
+  function PasswordInput(
+    { hasError, className, visibilityLabel = 'password', ...props },
+    ref,
+  ) {
     const [visible, setVisible] = useState(false);
 
     const inputClasses = [
@@ -33,7 +39,8 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           className={styles.eyeButton}
           disabled={props.disabled}
           onClick={() => setVisible((prev) => !prev)}
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-label={`${visible ? 'Hide' : 'Show'} ${visibilityLabel}`}
+          aria-controls={props.id}
           aria-pressed={visible}
         >
           {visible ? (

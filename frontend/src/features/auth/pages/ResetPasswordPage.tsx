@@ -25,8 +25,7 @@ export function ResetPasswordPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const routeState = (location.state as ResetLocationState | null) ?? null;
-  const initialEmail =
-    routeState?.email ?? searchParams.get('email') ?? '';
+  const initialEmail = routeState?.email ?? searchParams.get('email') ?? '';
 
   const { secondsLeft, formatted, start } = useCountdown(
     routeState?.requested ? 60 : 0,
@@ -71,11 +70,7 @@ export function ResetPasswordPage() {
     } catch (error) {
       const parsed = parseApiError(error);
       for (const [field, messages] of Object.entries(parsed.fieldErrors)) {
-        if (
-          field === 'email' ||
-          field === 'otp' ||
-          field === 'newPassword'
-        ) {
+        if (field === 'email' || field === 'otp' || field === 'newPassword') {
           setError(field, { type: 'server', message: messages[0] });
         }
       }
@@ -115,8 +110,10 @@ export function ResetPasswordPage() {
       <main className={styles.card}>
         <div className={styles.cardHeader}>
           <span className={styles.kicker}>STEP 2 OF 2</span>
-          <h1 className={styles.cardTitle}>Choose a new password</h1>
-          <p className={styles.cardSubtitle}>
+          <h1 id="reset-title" className={styles.cardTitle}>
+            Choose a new password
+          </h1>
+          <p id="reset-instructions" className={styles.cardSubtitle}>
             {initialEmail ? (
               <>
                 Enter the 6-digit recovery code sent to{' '}
@@ -150,12 +147,21 @@ export function ResetPasswordPage() {
             ) : null}
 
             {errorMessage ? (
-              <AuthBanner tone="error" message={errorMessage} />
+              <div id="reset-form-error">
+                <AuthBanner tone="error" message={errorMessage} />
+              </div>
             ) : null}
 
             <form
               onSubmit={handleSubmit(onSubmit)}
               className={styles.form}
+              aria-busy={isSubmitting}
+              aria-labelledby="reset-title"
+              aria-describedby={
+                errorMessage
+                  ? 'reset-instructions reset-form-error'
+                  : 'reset-instructions'
+              }
               noValidate
             >
               <div className={styles.field}>
@@ -168,23 +174,35 @@ export function ResetPasswordPage() {
                   autoComplete="email"
                   disabled={isSubmitting || isResending}
                   aria-invalid={errors.email ? 'true' : undefined}
+                  aria-describedby={
+                    errors.email ? 'reset-email-error' : undefined
+                  }
                   className={`${styles.input} ${errors.email ? styles.inputInvalid : ''}`}
                   {...register('email')}
                 />
                 {errors.email ? (
-                  <span className={styles.fieldError}>
+                  <span id="reset-email-error" className={styles.fieldError}>
                     {errors.email.message}
                   </span>
                 ) : null}
               </div>
 
               <div className={styles.field}>
-                <span className={styles.labelText}>6-digit recovery OTP</span>
+                <span id="reset-otp-label" className={styles.labelText}>
+                  6-digit recovery OTP
+                </span>
                 <Controller
                   name="otp"
                   control={control}
                   render={({ field }) => (
                     <OtpInput
+                      id="reset-otp"
+                      labelledBy="reset-otp-label"
+                      describedBy={
+                        errors.otp
+                          ? 'reset-otp-help reset-otp-error'
+                          : 'reset-otp-help'
+                      }
                       value={field.value}
                       onChange={field.onChange}
                       disabled={isSubmitting}
@@ -193,8 +211,14 @@ export function ResetPasswordPage() {
                     />
                   )}
                 />
+                <span id="reset-otp-help" className={styles.helperText}>
+                  Enter all six digits. You can paste a code or use Left and
+                  Right arrow keys.
+                </span>
                 {errors.otp ? (
-                  <span className={styles.fieldError}>{errors.otp.message}</span>
+                  <span id="reset-otp-error" className={styles.fieldError}>
+                    {errors.otp.message}
+                  </span>
                 ) : null}
               </div>
 
@@ -207,13 +231,19 @@ export function ResetPasswordPage() {
                   autoComplete="new-password"
                   disabled={isSubmitting}
                   hasError={Boolean(errors.newPassword)}
+                  visibilityLabel="new password"
+                  aria-describedby={
+                    errors.newPassword
+                      ? 'reset-password-help reset-password-error'
+                      : 'reset-password-help'
+                  }
                   {...register('newPassword')}
                 />
-                <span className={styles.helperText}>
+                <span id="reset-password-help" className={styles.helperText}>
                   8 to 72 UTF-8 bytes. Existing sessions will be revoked.
                 </span>
                 {errors.newPassword ? (
-                  <span className={styles.fieldError}>
+                  <span id="reset-password-error" className={styles.fieldError}>
                     {errors.newPassword.message}
                   </span>
                 ) : null}
@@ -228,10 +258,14 @@ export function ResetPasswordPage() {
                   autoComplete="new-password"
                   disabled={isSubmitting}
                   hasError={Boolean(errors.confirmPassword)}
+                  visibilityLabel="new password confirmation"
+                  aria-describedby={
+                    errors.confirmPassword ? 'reset-confirm-error' : undefined
+                  }
                   {...register('confirmPassword')}
                 />
                 {errors.confirmPassword ? (
-                  <span className={styles.fieldError}>
+                  <span id="reset-confirm-error" className={styles.fieldError}>
                     {errors.confirmPassword.message}
                   </span>
                 ) : null}

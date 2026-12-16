@@ -2,6 +2,9 @@ import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
 import styles from './Auth.module.css';
 
 interface OtpInputProps {
+  id?: string;
+  labelledBy?: string;
+  describedBy?: string;
   value: string;
   onChange: (nextValue: string) => void;
   disabled?: boolean;
@@ -12,6 +15,9 @@ interface OtpInputProps {
 const OTP_LENGTH = 6;
 
 export function OtpInput({
+  id,
+  labelledBy,
+  describedBy,
   value,
   onChange,
   disabled = false,
@@ -19,7 +25,10 @@ export function OtpInput({
   label = '6-digit verification code',
 }: OtpInputProps) {
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
-  const digits = Array.from({ length: OTP_LENGTH }, (_, idx) => value[idx] ?? '');
+  const digits = Array.from(
+    { length: OTP_LENGTH },
+    (_, idx) => value[idx] ?? '',
+  );
 
   function updateAt(index: number, nextChar: string) {
     const nextDigits = [...digits];
@@ -42,7 +51,11 @@ export function OtpInput({
 
     if (numeric.length > 1) {
       const merged = [...digits];
-      for (let offset = 0; offset < numeric.length && index + offset < OTP_LENGTH; offset++) {
+      for (
+        let offset = 0;
+        offset < numeric.length && index + offset < OTP_LENGTH;
+        offset++
+      ) {
         merged[index + offset] = numeric[offset] ?? '';
       }
       onChange(merged.join(''));
@@ -56,7 +69,10 @@ export function OtpInput({
     }
   }
 
-  function handleKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>) {
+  function handleKeyDown(
+    index: number,
+    event: KeyboardEvent<HTMLInputElement>,
+  ) {
     if (event.key === 'Backspace') {
       if (digits[index]) {
         event.preventDefault();
@@ -90,7 +106,15 @@ export function OtpInput({
   }
 
   return (
-    <div className={styles.otpGrid} role="group" aria-label={label}>
+    <div
+      id={id}
+      className={styles.otpGrid}
+      role="group"
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      aria-invalid={hasError ? 'true' : undefined}
+    >
       {digits.map((digit, index) => (
         <input
           key={index}
@@ -98,11 +122,13 @@ export function OtpInput({
             inputsRef.current[index] = el;
           }}
           type="text"
+          id={id ? `${id}-${index + 1}` : undefined}
           inputMode="numeric"
           pattern="[0-9]*"
           maxLength={1}
           autoComplete={index === 0 ? 'one-time-code' : 'off'}
           aria-label={`Digit ${index + 1} of ${OTP_LENGTH}`}
+          aria-describedby={describedBy}
           aria-invalid={hasError ? 'true' : undefined}
           disabled={disabled}
           value={digit}

@@ -32,16 +32,13 @@ export function ForgotPasswordPage() {
 
     try {
       const res = await requestPasswordReset({ email: normalizedEmail });
-      navigate(
-        `/reset-password?email=${encodeURIComponent(normalizedEmail)}`,
-        {
-          state: {
-            email: normalizedEmail,
-            requested: true,
-            infoMessage: res.message,
-          },
+      navigate(`/reset-password?email=${encodeURIComponent(normalizedEmail)}`, {
+        state: {
+          email: normalizedEmail,
+          requested: true,
+          infoMessage: res.message,
         },
-      );
+      });
     } catch (error) {
       const parsed = parseApiError(error);
       if (parsed.fieldErrors.email?.[0]) {
@@ -59,18 +56,33 @@ export function ForgotPasswordPage() {
       <main className={styles.card}>
         <div className={styles.cardHeader}>
           <span className={styles.kicker}>PASSWORD RECOVERY · STEP 1 OF 2</span>
-          <h1 className={styles.cardTitle}>Reset your password</h1>
-          <p className={styles.cardSubtitle}>
+          <h1 id="forgot-title" className={styles.cardTitle}>
+            Reset your password
+          </h1>
+          <p id="forgot-instructions" className={styles.cardSubtitle}>
             Enter your registered email address and we will send a 6-digit
             recovery code.
           </p>
         </div>
 
         {errorMessage ? (
-          <AuthBanner tone="error" message={errorMessage} />
+          <div id="forgot-form-error">
+            <AuthBanner tone="error" message={errorMessage} />
+          </div>
         ) : null}
 
-        <form onSubmit={handleSubmit(onSubmit)} className={styles.form} noValidate>
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className={styles.form}
+          aria-busy={isSubmitting}
+          aria-labelledby="forgot-title"
+          aria-describedby={
+            errorMessage
+              ? 'forgot-instructions forgot-form-error'
+              : 'forgot-instructions'
+          }
+          noValidate
+        >
           <div className={styles.field}>
             <label htmlFor="forgot-email" className={styles.labelText}>
               Email address
@@ -81,11 +93,14 @@ export function ForgotPasswordPage() {
               autoComplete="email"
               disabled={isSubmitting}
               aria-invalid={errors.email ? 'true' : undefined}
+              aria-describedby={errors.email ? 'forgot-email-error' : undefined}
               className={`${styles.input} ${errors.email ? styles.inputInvalid : ''}`}
               {...register('email')}
             />
             {errors.email ? (
-              <span className={styles.fieldError}>{errors.email.message}</span>
+              <span id="forgot-email-error" className={styles.fieldError}>
+                {errors.email.message}
+              </span>
             ) : null}
           </div>
 
