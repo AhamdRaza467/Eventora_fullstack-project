@@ -11,6 +11,7 @@ import afterhours from '../../styles/Afterhours.module.css';
 import styles from './CustomerTickets.module.css';
 import { QrCodeCanvas } from './QrCodeCanvas';
 import { fetchMyTicket } from './tickets.api';
+import { TicketExportActions } from './TicketExportActions';
 
 export function TicketDetailPage() {
   const { ticketId = '' } = useParams();
@@ -180,6 +181,11 @@ export function TicketDetailPage() {
           )}
         </aside>
       </div>
+      <TicketExportActions
+        key={ticket.id}
+        ticketId={ticket.id}
+        status={ticket.status}
+      />
     </section>
   );
 }
